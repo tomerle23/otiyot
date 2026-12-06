@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>דף הורים - התקדמות</title>
+<style>
+  body{margin:0;font-family:Arial,sans-serif;background:#f4f6fb;color:#264653;padding:16px}
+  .topnav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .topnav a{background:#fff;color:#e76f51;padding:8px 16px;border-radius:14px;text-decoration:none;font-weight:bold;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+  h1{margin:6px 0 16px}
+  h2{margin:0 0 12px;font-size:1.3rem}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .kpi{background:#fff;border-radius:16px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .kpi b{display:block;font-size:2rem;color:#e76f51}
+  .box{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.06);margin-bottom:16px;overflow-x:auto}
+  table{border-collapse:separate;border-spacing:3px}
+  td,th{text-align:center;min-width:34px;height:34px;border-radius:8px;font-size:1.3rem}
+  th{font-size:.85rem;color:#666;font-weight:normal}
+  td.c{cursor:default}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.9rem;margin-top:8px;align-items:center}
+  .legend span{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:middle;margin-left:4px}
+  .list{display:flex;flex-wrap:wrap;gap:8px}
+  .tag{background:#fde2e4;border-radius:12px;padding:6px 12px;font-size:1.1rem}
+  .tag small{color:#666}
+  .chart{display:flex;align-items:flex-end;gap:6px;height:150px;border-bottom:2px solid #ddd;padding-top:10px}
+  .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:.75rem;color:#666}
+  .col .b{width:100%;max-width:30px;border-radius:6px 6px 0 0;display:flex;flex-direction:column-reverse;overflow:hidden}
+  .nk{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;margin:6px 0}
+  .track{background:#eee;border-radius:10px;height:16px;overflow:hidden}
+  .track div{height:100%;border-radius:10px}
+  button{border:none;border-radius:12px;padding:10px 18px;font-size:1rem;cursor:pointer;color:#fff;margin:4px}
+</style>
+</head>
+<body>
+<div class="topnav"><a href="index.html">📖 דף הקריאה</a><a href="ktiva.html">✏️ דף הכתיבה</a></div>
+<h1>📊 דף הורים – מעקב התקדמות</h1>
+<div class="cards" id="kpis"></div>
+
+<div class="box"><h2>📅 פעילות ב-14 הימים האחרונים</h2><div class="chart" id="chart"></div>
+  <div class="legend"><div><span style="background:#2db84d"></span>הצלחות</div><div><span style="background:#e63946"></span>טעויות</div></div></div>
+
+<div class="box"><h2>🔤 הצלחה לפי סוג ניקוד</h2><div id="nikudBars"></div></div>
+
+<div class="box"><h2>😓 הצירופים הקשים ביותר</h2><div class="list" id="hard"></div></div>
+
+<div class="box"><h2>🗺️ מפת כל הצירופים</h2><div id="map"></div>
+  <div class="legend">
+    <div><span style="background:#2db84d"></span>מעל 80%</div><div><span style="background:#a7d65a"></span>60–80%</div>
+    <div><span style="background:#f4a261"></span>40–60%</div><div><span style="background:#e63946"></span>מתחת ל-40%</div>
+    <div><span style="background:#eee"></span>עוד לא תורגל</div><div>(העבירו את העכבר על צירוף לפרטים)</div></div></div>
+
+<div class="box"><h2>✏️ כתיבה – הציון הטוב ביותר לכל אות</h2><div class="list" id="write"></div></div>
+
+<div class="box"><h2>⚙️ ניהול</h2>
+  <button style="background:#2a9d8f" onclick="exportData()">⬇️ ייצוא נתונים</button>
+  <button style="background:#f4a261" onclick="resetStats()">🔄 איפוס התקדמות (שומר הגדרות)</button>
+  <button style="background:#e63946" onclick="resetAll()">🗑️ איפוס מלא</button>
+</div>
+
+<script src="common.js"></script>
+<script>
+DB.settings.mascot=false; // בלי ינשוף בדף ההורים (לא נשמר)
+const rate=s=>s&&(s.ok+s.bad)?s.ok/(s.ok+s.bad):null;
+const colorFor=r=>r===null?'#eee':r>=.8?'#2db84d':r>=.6?'#a7d65a':r>=.4?'#f4a261':'#e63946';
+const pct=r=>r===null?'—':Math.round(r*100)+'%';
+
+// סיכום כללי
+let ok=0,bad=0,practiced=0;
+COMBOS.forEach(c=>{const s=DB.stats[c.i];if(s){ok+=s.ok;bad+=s.bad;practiced++;}});
+const mastered=COMBOS.filter(c=>{const s=DB.stats[c.i];return s&&s.last===true&&rate(s)>=.8;}).length;
+const today=new Date().toDateString();
+const todayCount=DB.history.filter(h=>new Date(h.d).toDateString()===today).length;
+const wvals=Object.values(DB.write);
+const kpis=[["סה״כ תרגולים",ok+bad],["אחוז הצלחה",pct(ok+bad?ok/(ok+bad):null)],["צירופים שתורגלו",`${practiced}/${COMBOS.length}`],
+  ["צירופים שנשלטו",mastered],["פעולות היום",todayCount],["אותיות שנכתבו",`${wvals.filter(w=>w.best>=2).length}/26`],["נקודות בסרגל",DB.points]];
+document.getElementById('kpis').innerHTML=kpis.map(k=>`<div class="kpi">${k[0]}<b>${k[1]}</b></div>`).join('');
+
+// גרף 14 ימים
+const days=[];for(let k=13;k>=0;k--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-k);days.push({d,ok:0,bad:0});}
+DB.history.forEach(h=>{if(h.k==='write')return;const t=new Date(h.d);t.setHours(0,0,0,0);const day=days.find(x=>x.d.getTime()===t.getTime());if(day)h.ok?day.ok++:day.bad++;});
+const max=Math.max(1,...days.map(x=>x.ok+x.bad));
+document.getElementById('chart').innerHTML=days.map(x=>`<div class="col" title="${x.ok} הצלחות, ${x.bad} טעויות">${x.ok+x.bad||''}
+  <div class="b" style="height:${(x.ok+x.bad)/max*100}%"><div style="background:#2db84d;flex:${x.ok}"></div><div style="background:#e63946;flex:${x.bad}"></div></div>
+  ${x.d.getDate()}/${x.d.getMonth()+1}</div>`).join('');
+
+// לפי ניקוד
+document.getElementById('nikudBars').innerHTML=NIKUD.map((n,ni)=>{
+  let o=0,b=0;COMBOS.filter(c=>c.ni===ni).forEach(c=>{const s=DB.stats[c.i];if(s){o+=s.ok;b+=s.bad;}});
+  const r=o+b?o/(o+b):null;
+  return `<div class="nk"><div>בּ${n[0]} ${n[1]}</div><div class="track"><div style="width:${r===null?0:r*100}%;background:${colorFor(r)}"></div></div><div>${pct(r)} <small>(${o+b})</small></div></div>`;}).join('');
+
+// הקשים ביותר
+const hard=COMBOS.map(c=>({c,s:DB.stats[c.i]})).filter(x=>x.s&&x.s.bad>0)
+  .sort((a,b)=>rate(a.s)-rate(b.s)||b.s.bad-a.s.bad).slice(0,15);
+document.getElementById('hard').innerHTML=hard.length?hard.map(x=>`<div class="tag">${x.c.t} <small>${pct(rate(x.s))} · ${x.s.bad} טעויות</small></div>`).join(''):'אין עדיין טעויות 🎉';
+
+// מפה
+let html='<table><tr><th></th>'+LETTERS.map(l=>`<th>${l}</th>`).join('')+'</tr>';
+NIKUD.forEach((n,ni)=>{html+=`<tr><th>${n[1]}</th>`;
+  LETTERS.forEach((l,li)=>{const c=COMBOS[li*NIKUD.length+ni],s=DB.stats[c.i],r=rate(s);
+    html+=`<td class="c" style="background:${colorFor(r)};color:${r===null?'#999':'#fff'}" title="${c.t}: ${s?`${s.ok} הצלחות, ${s.bad} טעויות`:'לא תורגל'}">${c.t}</td>`;});
+  html+='</tr>';});
+document.getElementById('map').innerHTML=html+'</table>';
+
+// כתיבה
+document.getElementById('write').innerHTML=LETTERS.map((l,i)=>{const w=DB.write[i];
+  return `<div class="tag" style="background:${w?(w.best>=2?'#d8f3dc':'#fff3cd'):'#eee'}">${l} <small>${w?'⭐'.repeat(w.best)||'0⭐':'—'} ${w?`· ${w.tries} ניסיונות`:''}</small></div>`;}).join('');
+
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(DB,null,1)],{type:'application/json'}));a.download='otiyot-progress.json';a.click();}
+function resetStats(){if(!confirm('לאפס את כל ההתקדמות?'))return;const s=JSON.parse(localStorage.getItem(DB_KEY)||'{}').settings;const d=dbDefaults();if(s)d.settings=s;localStorage.setItem(DB_KEY,JSON.stringify(d));location.reload();}
+function resetAll(){if(!confirm('למחוק הכל כולל הגדרות?'))return;localStorage.removeItem(DB_KEY);location.reload();}
+</script>
+</body>
+</html>

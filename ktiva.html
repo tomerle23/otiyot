@@ -7,34 +7,45 @@
 <style>
   @font-face{font-family:"KtavYad";src:url("fonts/KtavYad.ttf") format("truetype")}
   body{margin:0;font-family:"Arial Rounded MT Bold",Arial,sans-serif;background:linear-gradient(160deg,#d4fc79,#96e6a1);min-height:100vh;display:flex;flex-direction:column;align-items:center}
-  h1{color:#fff;text-shadow:3px 3px 0 #2a9d8f;font-size:2.4rem;margin:14px 0 6px}
-  a.nav{position:absolute;top:14px;left:14px;background:#fff;color:#2a9d8f;padding:8px 16px;border-radius:14px;text-decoration:none;font-weight:bold}
+  h1{color:#fff;text-shadow:3px 3px 0 #2a9d8f;font-size:2.4rem;margin:56px 0 6px}
+  .topnav{position:absolute;top:12px;left:12px;display:flex;gap:10px;flex-wrap:wrap}
+  .topnav a{background:#fff;color:#2a9d8f;padding:8px 16px;border-radius:14px;text-decoration:none;font-weight:bold;box-shadow:0 3px 0 rgba(0,0,0,.15)}
   .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:center;align-items:center;margin:10px}
   .card{background:#fff;border-radius:30px;box-shadow:0 10px 0 #2a9d8f;width:min(42vw,360px);height:min(42vw,360px);display:flex;align-items:center;justify-content:center;font-size:min(30vw,260px);color:#264653;user-select:none}
+  body.ksav .card,body.ksav .cell{font-family:"KtavYad",cursive}
   .board{position:relative;width:min(42vw,360px);height:min(42vw,360px);background:#fffef5;border-radius:30px;box-shadow:0 10px 0 #e9c46a;
     background-image:linear-gradient(#e0e0e0 1px,transparent 1px);background-size:100% 25%}
-  .ghost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(30vw,260px);color:#000;opacity:.18;pointer-events:none;user-select:none}
-  canvas{position:absolute;inset:0;width:100%;height:100%;background:transparent;border-radius:30px;cursor:crosshair;touch-action:none}
+  .board canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:30px}
+  #cv{cursor:crosshair;touch-action:none}
+  #ghost,#anim{pointer-events:none}
+  .stars{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:min(12vw,90px);pointer-events:none;text-shadow:0 4px 0 rgba(0,0,0,.2)}
+  .stars.show{display:flex;animation:pop .5s}
+  @keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
   .btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:14px}
   button{font-size:1.3rem;border:none;border-radius:18px;padding:10px 22px;color:#fff;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.25);font-family:inherit}
   button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
   .color{width:40px;height:40px;border-radius:50%;padding:0;border:4px solid #fff}
   .color.sel{border-color:#264653}
-  .bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:95vw;margin:10px 0 24px}
-  .cell{min-width:48px;height:48px;font-size:1.9rem;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;cursor:pointer;border:3px solid transparent}
-  body.ksav .card, body.ksav .ghost, body.ksav .cell{font-family:"KtavYad",cursive}
+  .bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:95vw;margin:10px 0 110px}
+  .cell{min-width:48px;height:48px;font-size:1.9rem;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;cursor:pointer;border:3px solid transparent;position:relative}
+  .cell small{position:absolute;bottom:-4px;font-size:.6rem;letter-spacing:-2px}
   .cell.active{border-color:#e76f51;background:#ffe8d6}
   .cell.done{background:#b7e4c7}
 </style>
 </head>
 <body>
-<a class="nav" href="index.html">📖 לדף הקריאה</a>
+<div class="topnav">
+  <a href="index.html">📖 דף הקריאה</a>
+  <a href="horim.html">📊 דף הורים</a>
+</div>
 <h1>✏️ כותבים אותיות ✏️</h1>
 <div class="wrap">
   <div class="card" id="card"></div>
   <div class="board">
-    <div class="ghost" id="ghost"></div>
+    <canvas id="ghost" width="720" height="720"></canvas>
+    <canvas id="anim" width="720" height="720"></canvas>
     <canvas id="cv" width="720" height="720"></canvas>
+    <div class="stars" id="stars"></div>
   </div>
 </div>
 <div class="btns">
@@ -42,51 +53,173 @@
   <button style="background:#2a9d8f" onclick="move(1)">הבאה ⬅</button>
   <button style="background:#e63946" onclick="clearCv()">🧽 מחק</button>
   <button style="background:#8e7dbe" onclick="toggleGhost()">👻 קו עזר</button>
+  <button style="background:#1d4ed8" onclick="animate()">🎬 איך כותבים?</button>
   <button id="fontBtn" style="background:#f4a261" onclick="toggleFont()">✍️ כתב</button>
-  <button style="background:#2db84d" onclick="done()">✔ סיימתי</button>
+  <button style="background:#2db84d" onclick="check()">✔ בדוק אותי</button>
 </div>
 <div class="btns" id="colors"></div>
 <div class="bar" id="bar"></div>
 
+<script src="common.js"></script>
 <script>
-const letters=["א","ב","ג","ד","ה","ו","ז","ח","ט","י","כ","ל","מ","נ","ס","ע","פ","צ","ק","ר","ש","ת","ן","ם","ף","ץ"];
-let cur=0,ghostOn=true,color="#264653";
-const doneSet=new Set();
+let cur=0,ghostOn=true,color="#264653",ksav=false;
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
-ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=22;
+const gh=document.getElementById('ghost'),gctx=gh.getContext('2d');
+const an=document.getElementById('anim'),actx=an.getContext('2d');
+const W=720;
 
-// צבעים
+// ---------- צבעים ----------
 ["#264653","#e63946","#2a9d8f","#f4a261","#8e7dbe","#1d4ed8"].forEach((c,i)=>{
   const b=document.createElement('button');b.className='color'+(i?'':' sel');b.style.background=c;
   b.onclick=()=>{color=c;document.querySelectorAll('.color').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');};
   document.getElementById('colors').appendChild(b);
 });
 
-// סרגל
-const cells=letters.map((l,i)=>{
-  const c=document.createElement('div');c.className='cell';c.textContent=l;
+// ---------- סרגל ----------
+const cells=LETTERS.map((l,i)=>{
+  const c=document.createElement('div');c.className='cell';
   c.onclick=()=>{cur=i;show();};
   document.getElementById('bar').appendChild(c);return c;
 });
+function paintBar(){
+  cells.forEach((c,i)=>{const w=DB.write[i],best=w?w.best:0;
+    c.innerHTML=LETTERS[i]+(best?`<small>${'⭐'.repeat(best)}</small>`:'');
+    c.classList.toggle('active',i===cur);c.classList.toggle('done',best>=2);});
+}
 
-// ציור (עכבר ומגע)
+// ---------- ציור (עכבר ומגע) ----------
+ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=22;
 let drawing=false;
-function pt(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];}
-cv.addEventListener('pointerdown',e=>{drawing=true;cv.setPointerCapture(e.pointerId);const[x,y]=pt(e);ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.1,y);ctx.stroke();});
+function pt(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*W/r.height];}
+cv.addEventListener('pointerdown',e=>{drawing=true;cv.setPointerCapture(e.pointerId);hideStars();const[x,y]=pt(e);ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.1,y);ctx.stroke();});
 cv.addEventListener('pointermove',e=>{if(!drawing)return;const[x,y]=pt(e);ctx.lineTo(x,y);ctx.stroke();});
 ['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,()=>drawing=false));
+function clearCv(){ctx.clearRect(0,0,W,W);hideStars();}
 
-function clearCv(){ctx.clearRect(0,0,cv.width,cv.height);}
-function toggleGhost(){ghostOn=!ghostOn;document.getElementById('ghost').style.display=ghostOn?'flex':'none';}
-function toggleFont(){const k=document.body.classList.toggle('ksav');document.getElementById('fontBtn').textContent=k?'🔤 דפוס':'✍️ כתב';}
-function show(){
-  document.getElementById('card').textContent=letters[cur];
-  document.getElementById('ghost').textContent=letters[cur];
-  clearCv();
-  cells.forEach((c,i)=>{c.classList.toggle('active',i===cur);c.classList.toggle('done',doneSet.has(i));});
+// ---------- ציור האות (קו עזר / בדיקה) באותו מיקום בדיוק ----------
+function fontStr(){return ksav?'520px "KtavYad"':'520px "Arial Rounded MT Bold", Arial, sans-serif';}
+function drawLetter(c,letter,fill){
+  c.save();c.font=fontStr();c.textAlign='center';c.textBaseline='alphabetic';
+  const m=c.measureText('ם');                       // מיישרים את כל האותיות לפי גובה האות ם
+  const base=W/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
+  c.fillStyle=fill;c.fillText(letter,W/2,base);c.restore();
 }
-function move(d){cur=(cur+d+letters.length)%letters.length;show();}
-function done(){doneSet.add(cur);const bd=document.querySelector('.board');bd.style.boxShadow='0 10px 0 #2db84d';setTimeout(()=>{bd.style.boxShadow='';move(1);},600);}
+function drawGhost(){gctx.clearRect(0,0,W,W);if(ghostOn)drawLetter(gctx,LETTERS[cur],'rgba(0,0,0,0.16)');}
+function toggleGhost(){ghostOn=!ghostOn;drawGhost();}
+function toggleFont(){
+  ksav=document.body.classList.toggle('ksav');
+  document.getElementById('fontBtn').textContent=ksav?'🔤 דפוס':'✍️ כתב';
+  document.fonts.load(fontStr()).then(drawGhost);drawGhost();
+}
+
+// ---------- בדיקה אוטומטית של הציור ----------
+const G=48,CELL=W/G;
+function grid(c){const d=c.getImageData(0,0,W,W).data,g=new Uint8Array(G*G);
+  for(let y=0;y<W;y+=3)for(let x=0;x<W;x+=3)if(d[(y*W+x)*4+3]>60)g[Math.floor(y/CELL)*G+Math.floor(x/CELL)]=1;return g;}
+function dilate(g,r){const o=new Uint8Array(G*G);
+  for(let y=0;y<G;y++)for(let x=0;x<G;x++)if(g[y*G+x])for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const yy=y+dy,xx=x+dx;if(yy>=0&&xx>=0&&yy<G&&xx<G)o[yy*G+xx]=1;}return o;}
+function check(){
+  const D=grid(ctx);
+  const nD=D.reduce((a,b)=>a+b,0);
+  if(nD<6){mascot('hi','קודם ציירו את האות על הלוח ✏️');return;}
+  const off=document.createElement('canvas');off.width=off.height=W;const octx=off.getContext('2d');
+  drawLetter(octx,LETTERS[cur],'#000');
+  const L=grid(octx),dL=dilate(L,2),dD=dilate(D,2);
+  let nL=0,cov=0,prec=0;
+  for(let k=0;k<G*G;k++){if(L[k]){nL++;if(dD[k])cov++;}if(D[k]&&dL[k])prec++;}
+  cov/=nL;prec/=nD;
+  const f=2*cov*prec/(cov+prec||1);
+  const stars=f>=.72?3:f>=.52?2:f>=.32?1:0;
+  const st=document.getElementById('stars');
+  st.textContent=stars?'⭐'.repeat(stars):'🙈';st.classList.remove('show');void st.offsetWidth;st.classList.add('show');
+  const w=DB.write[cur]||(DB.write[cur]={best:0,tries:0,sum:0});
+  w.tries++;w.sum+=stars;w.best=Math.max(w.best,stars);
+  DB.history.push({w:cur,s:stars,k:'write',d:Date.now()});saveDB();
+  if(stars>=2){mascot('good',stars===3?'מושלם! ⭐⭐⭐':'יפה מאוד! ⭐⭐');if(DB.settings.auto)say(PRAISE[0]);setTimeout(()=>move(1),1800);}
+  else mascot('bad',stars===1?'כמעט! נסו לעבור על הקו העזר':'בואו ננסה שוב, אפשר ללחוץ על 🎬');
+  paintBar();
+}
+function hideStars(){document.getElementById('stars').classList.remove('show');}
+
+// ---------- אנימציה של סדר הקווים (לפי אותיות דפוס) ----------
+// קואורדינטות בתיבה 0-100, כשהאות "ם" ממלאת את 20-80. כל מערך = קו אחד.
+const STROKES={
+ "א":[[[28,22],[72,80]],[[72,22],[70,40],[58,50]],[[42,52],[30,80]]],
+ "ב":[[[25,22],[70,22],[74,30],[74,78]],[[84,78],[20,78]]],
+ "ג":[[[42,22],[58,24],[60,80]],[[60,56],[40,80]]],
+ "ד":[[[20,22],[80,22]],[[70,22],[70,80]]],
+ "ה":[[[22,22],[76,22],[76,80]],[[30,45],[30,80]]],
+ "ו":[[[44,22],[56,24],[56,80]]],
+ "ז":[[[34,22],[70,22]],[[52,22],[52,80]]],
+ "ח":[[[25,80],[25,22],[75,22],[75,80]]],
+ "ט":[[[48,40],[30,22],[25,60],[30,78],[70,78],[76,60],[75,22]]],
+ "י":[[[40,22],[60,24],[58,46]]],
+ "כ":[[[24,22],[68,22],[76,40],[76,60],[68,78],[24,78]]],
+ "ל":[[[28,0],[28,34],[72,34],[72,56],[46,82]]],
+ "מ":[[[22,22],[36,22],[22,80]],[[36,22],[72,22],[76,30],[76,78],[46,78]]],
+ "נ":[[[38,22],[60,24],[60,78],[30,78]]],
+ "ס":[[[24,22],[76,22],[76,62],[60,80],[40,80],[24,62],[24,22]]],
+ "ע":[[[74,22],[64,78],[24,80]],[[30,22],[50,60]]],
+ "פ":[[[30,46],[30,22],[70,22],[76,40],[76,62],[68,78],[24,78]]],
+ "צ":[[[30,22],[52,52]],[[72,22],[68,52],[28,78],[78,78]]],
+ "ק":[[[24,22],[76,22],[76,52]],[[30,40],[30,100]]],
+ "ר":[[[24,22],[70,22],[76,32],[76,80]]],
+ "ש":[[[78,22],[72,78],[24,78],[22,22]],[[50,22],[50,62]]],
+ "ת":[[[22,22],[76,22],[76,80]],[[34,22],[34,80],[22,80]]],
+ "ן":[[[44,22],[58,24],[58,100]]],
+ "ם":[[[24,22],[76,22],[76,78],[24,78],[24,22]]],
+ "ף":[[[30,46],[30,22],[70,22],[72,100]]],
+ "ץ":[[[30,22],[50,50]],[[72,22],[64,52],[64,100]]]
+};
+let animId=0;
+function refBox(){ // התיבה של "ם" על הלוח
+  const off=document.createElement('canvas');off.width=off.height=W;const o=off.getContext('2d');
+  drawLetter(o,'ם','#000');const d=o.getImageData(0,0,W,W).data;
+  let x0=W,y0=W,x1=0,y1=0;
+  for(let y=0;y<W;y+=2)for(let x=0;x<W;x+=2)if(d[(y*W+x)*4+3]>60){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  return{x0,y0,w:x1-x0,h:y1-y0};
+}
+function animate(){
+  if(ksav){mascot('hi','האנימציה זמינה באותיות דפוס 🔤');return;}
+  const id=++animId,b=refBox(),strokes=STROKES[LETTERS[cur]];
+  const map=p=>[b.x0+(p[0]-20)/60*b.w,b.y0+(p[1]-20)/60*b.h];
+  hideStars();
+  let s=0,t=0;
+  function len(pts){let L=0;for(let k=1;k<pts.length;k++)L+=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]);return L;}
+  function frame(){
+    if(id!==animId)return;
+    actx.clearRect(0,0,W,W);
+    actx.lineCap=actx.lineJoin='round';actx.lineWidth=26;
+    for(let k=0;k<=s&&k<strokes.length;k++){
+      const pts=strokes[k].map(map),L=len(pts),upto=k<s?L:Math.min(t,L);
+      actx.strokeStyle=`hsl(${k*90+20},85%,55%)`;actx.beginPath();actx.moveTo(...pts[0]);
+      let acc=0,head=pts[0];
+      for(let j=1;j<pts.length;j++){const seg=Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]);
+        if(acc+seg>=upto){const r=(upto-acc)/seg;head=[pts[j-1][0]+(pts[j][0]-pts[j-1][0])*r,pts[j-1][1]+(pts[j][1]-pts[j-1][1])*r];actx.lineTo(...head);break;}
+        acc+=seg;actx.lineTo(...pts[j]);head=pts[j];}
+      actx.stroke();
+      // מספר הקו בנקודת ההתחלה
+      actx.fillStyle='#fff';actx.beginPath();actx.arc(pts[0][0],pts[0][1],24,0,7);actx.fill();
+      actx.fillStyle='#264653';actx.font='bold 30px Arial';actx.textAlign='center';actx.textBaseline='middle';actx.fillText(k+1,pts[0][0],pts[0][1]);
+      if(k===s){actx.fillStyle='#e63946';actx.beginPath();actx.arc(head[0],head[1],16,0,7);actx.fill();}
+    }
+    if(s<strokes.length){
+      t+=9;
+      if(t>=len(strokes[s].map(map))){s++;t=0;}
+      requestAnimationFrame(frame);
+    }else setTimeout(()=>{if(id===animId)actx.clearRect(0,0,W,W);},1800);
+  }
+  frame();
+}
+
+// ---------- ניווט ----------
+function show(){
+  animId++;actx.clearRect(0,0,W,W);
+  document.getElementById('card').textContent=LETTERS[cur];
+  clearCv();drawGhost();paintBar();
+}
+function move(d){cur=(cur+d+LETTERS.length)%LETTERS.length;show();}
+document.fonts.load('520px "KtavYad"').finally(show);
 show();
 </script>
 </body>

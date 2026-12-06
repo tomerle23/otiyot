@@ -6,162 +6,305 @@
 <title>משחק האותיות והניקוד</title>
 <style>
   body{margin:0;font-family:"Arial Rounded MT Bold",Arial,sans-serif;background:linear-gradient(160deg,#ffecd2,#fcb69f);min-height:100vh;display:flex;flex-direction:column;align-items:center}
-  h1{color:#fff;text-shadow:3px 3px 0 #e76f51;font-size:2.4rem;margin:18px 0 6px}
-  .stats{color:#6d3b2b;font-size:1.2rem;margin-bottom:10px}
+  h1{color:#fff;text-shadow:3px 3px 0 #e76f51;font-size:2.4rem;margin:56px 0 6px}
+  .topnav{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:10px;flex-wrap:wrap}
+  .topnav a,.topnav span{background:#fff;color:#e76f51;padding:8px 16px;border-radius:14px;text-decoration:none;font-weight:bold;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px 0 12px}
+  .tab{background:rgba(255,255,255,.6);color:#6d3b2b;font-size:1.2rem;padding:8px 18px;box-shadow:none}
+  .tab.on{background:#e76f51;color:#fff}
+  .tab.retry.on{background:#e63946}
+  .stats{color:#6d3b2b;font-size:1.2rem;margin-bottom:10px;text-align:center}
   .card{background:#fff;border-radius:40px;box-shadow:0 12px 0 #e76f51;width:min(80vw,380px);height:min(80vw,380px);display:flex;align-items:center;justify-content:center;font-size:min(48vw,240px);line-height:1;cursor:pointer;user-select:none}
-  .card.pop{animation:pop .45s}
+  .pop{animation:pop .45s}
   @keyframes pop{0%{transform:scale(.6) rotate(-10deg)}70%{transform:scale(1.1) rotate(4deg)}100%{transform:scale(1)}}
   .name{font-size:1.5rem;color:#6d3b2b;margin:20px 0 10px;min-height:1.8rem}
   .btns{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
   button{font-size:1.4rem;border:none;border-radius:20px;padding:12px 26px;color:#fff;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25);font-family:inherit}
   button:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
-  .next{background:#2a9d8f}.prev{background:#e9c46a}.rnd{background:#8e7dbe}
-  .bar{margin:24px 0;width:95vw;background:rgba(255,255,255,.6);border-radius:20px;padding:10px;box-sizing:border-box}
+  .bar{margin:24px 0 110px;width:95vw;background:rgba(255,255,255,.6);border-radius:20px;padding:10px;box-sizing:border-box}
   .row{display:flex;gap:6px;overflow-x:auto;padding:6px 2px}
   .cell{flex:0 0 auto;min-width:52px;height:52px;font-size:2rem;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;cursor:pointer;border:3px solid transparent}
   .cell.seen{background:#d8f3dc}
   .cell.ok{background:#2db84d;color:#fff}
   .cell.bad{background:#e63946;color:#fff}
-  .cell.active{border-color:#e76f51;background:#ffe8d6}
+  .cell.active{border-color:#264653;transform:scale(1.08)}
   .meter{position:fixed;left:18px;top:50%;transform:translateY(-45%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:5}
   .meter .prize{font-size:2.6rem;animation:wob 1.5s infinite}
   @keyframes wob{50%{transform:rotate(12deg) scale(1.1)}}
   .tube{width:44px;height:min(55vh,420px);background:#fff;border-radius:24px;border:4px solid #fff;box-shadow:0 0 0 3px #e76f51;position:relative;overflow:hidden}
   .fill{position:absolute;bottom:0;left:0;right:0;height:0;background:linear-gradient(0deg,#f4a261,#e76f51,#ff006e);transition:height .5s}
   .pts{font-size:1.3rem;font-weight:bold;color:#6d3b2b;background:#fff;border-radius:12px;padding:2px 10px}
-  #fw{position:fixed;inset:0;pointer-events:none;z-index:50;display:none}
-  .win{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:4rem;color:#fff;text-shadow:4px 4px 0 #e76f51;z-index:51;pointer-events:none}
+  /* חידון */
+  .quiz{display:none;flex-direction:column;align-items:center}
+  .listen{font-size:2rem;background:#e76f51;padding:18px 40px;border-radius:30px}
+  .opts{display:grid;grid-template-columns:repeat(2,min(38vw,190px));gap:18px;margin:24px 0}
+  .opt{background:#fff;border-radius:28px;height:min(38vw,190px);display:flex;align-items:center;justify-content:center;font-size:min(22vw,120px);cursor:pointer;box-shadow:0 8px 0 #e9c46a;user-select:none;transition:transform .15s}
+  .opt:hover{transform:scale(1.04)}
+  .opt.right{background:#2db84d;color:#fff;box-shadow:0 8px 0 #1b7a32}
+  .opt.wrong{background:#e63946;color:#fff;animation:shake .4s}
+  @keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+  /* הגדרות */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:60;overflow:auto}
+  .panel{background:#fff;border-radius:26px;padding:20px 26px;margin:30px 12px;max-width:720px;width:100%;box-sizing:border-box;color:#333}
+  .panel h2{margin:4px 0 12px;color:#e76f51}
+  .panel h3{margin:18px 0 8px;color:#6d3b2b}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:flex;align-items:center;gap:6px;background:#f1f1f1;border-radius:14px;padding:6px 12px;font-size:1.2rem;cursor:pointer;user-select:none;border:3px solid transparent}
+  .chip.on{background:#ffe8d6;border-color:#e76f51}
+  .chip b{font-size:1.8rem;font-weight:normal}
+  .preset{font-size:1rem;padding:6px 14px;background:#8e7dbe;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+  .srow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:1.15rem;margin:6px 0}
 </style>
 </head>
 <body>
-<a href="ktiva.html" style="position:absolute;top:14px;left:14px;background:#fff;color:#e76f51;padding:8px 16px;border-radius:14px;text-decoration:none;font-weight:bold">✏️ לדף הכתיבה</a>
+<div class="topnav">
+  <a href="ktiva.html">✏️ דף הכתיבה</a>
+  <a href="horim.html">📊 דף הורים</a>
+  <span onclick="openSettings()">⚙️ הגדרות</span>
+</div>
 <div class="meter"><div class="prize">🍭</div><div class="tube"><div class="fill" id="fill"></div></div><div class="pts" id="pts">0</div></div>
-<canvas id="fw"></canvas><div class="win" id="win">🎉 כל הכבוד! זכית בממתק 🍭</div>
+
 <h1>🌟 משחק האותיות 🌟</h1>
+<div class="tabs">
+  <button class="tab on" id="tabRead" onclick="setMode('read')">📖 קריאה</button>
+  <button class="tab" id="tabQuiz" onclick="setMode('quiz')">🎯 מצא את הצירוף</button>
+  <button class="tab retry" id="tabRetry" onclick="toggleRetry()">🔁 תרגול טעויות</button>
+</div>
 <div class="stats" id="stats"></div>
-<div class="card" id="card" title="לחצו למעבר"></div>
-<div class="name" id="name"></div>
-<div class="btns">
-  <button class="prev" onclick="prev()">➡ הקודם</button>
-  <button class="next" onclick="next()">הבא ⬅</button>
-  <button class="rnd" onclick="shuffleAll()">🎲 ערבב מחדש</button>
-  <button class="next" style="background:#e76f51" onclick="speak()">🔊 השמע</button>
-  <label style="font-size:1.2rem;color:#6d3b2b;align-self:center"><input type="checkbox" id="auto" checked> הקראה אוטומטית</label>
+
+<!-- מצב קריאה -->
+<div id="readView" style="display:flex;flex-direction:column;align-items:center">
+  <div class="card" id="card" title="לחצו למעבר"></div>
+  <div class="name" id="name"></div>
+  <div class="btns">
+    <button style="background:#e9c46a" onclick="move(-1)">➡ הקודם</button>
+    <button style="background:#2a9d8f" onclick="move(1)">הבא ⬅</button>
+    <button style="background:#8e7dbe" onclick="resetRound()">🎲 ערבב מחדש</button>
+    <button style="background:#e76f51" onclick="speakCur()">🔊 השמע</button>
+  </div>
+  <div class="btns" style="margin-top:16px">
+    <button style="background:#2db84d;font-size:1.7rem" onclick="mark(true)">✔ הצלחתי</button>
+    <button style="background:#e63946;font-size:1.7rem" onclick="mark(false)">✘ לא הצלחתי</button>
+  </div>
 </div>
-<div class="btns" style="margin-top:10px;font-size:1.1rem;color:#6d3b2b;align-items:center">
-  🗣️ קול: <select id="voiceSel" style="font-size:1.1rem;border-radius:10px;padding:4px"></select>
-  🐢 מהירות: <input type="range" id="rate" min="0.4" max="1.4" step="0.1" value="0.7">
-  🎵 גובה: <input type="range" id="pitch" min="0.5" max="2" step="0.1" value="1.2">
+
+<!-- מצב חידון -->
+<div class="quiz" id="quizView">
+  <button class="listen" onclick="speakQuiz()">🔊 מה שמעתם?</button>
+  <div class="opts" id="opts"></div>
 </div>
-<div class="btns" style="margin-top:16px">
-  <button style="background:#2db84d;font-size:1.7rem" onclick="mark(true)">✔ הצלחתי</button>
-  <button style="background:#e63946;font-size:1.7rem" onclick="mark(false)">✘ לא הצלחתי</button>
-</div>
+
 <div class="stats" id="score" style="margin-top:12px"></div>
 <div class="bar" id="bar"></div>
 
+<!-- מסך הגדרות -->
+<div class="modal" id="settings">
+  <div class="panel">
+    <h2>⚙️ הגדרות</h2>
+    <h3>סוגי ניקוד</h3>
+    <div class="btns" style="justify-content:flex-start;gap:8px;margin-bottom:10px">
+      <button class="preset" onclick="presetNikud([0,1,2,3,4,5,6,7,8])">הכל</button>
+      <button class="preset" onclick="presetNikud([0,1])">קמץ ופתח</button>
+      <button class="preset" onclick="presetNikud([2,6])">סגול וצירי</button>
+      <button class="preset" onclick="presetNikud([3])">חיריק</button>
+      <button class="preset" onclick="presetNikud([4,7])">קובוץ וחולם</button>
+      <button class="preset" onclick="presetNikud([0,1,2,6])">תנועות A ו-E</button>
+      <button class="preset" style="background:#999" onclick="presetNikud([])">נקה</button>
+    </div>
+    <div class="chips" id="nikudChips"></div>
+    <h3>אותיות</h3>
+    <div class="btns" style="justify-content:flex-start;gap:8px;margin-bottom:10px">
+      <button class="preset" onclick="presetLetters(true)">כל האותיות</button>
+      <button class="preset" onclick="presetLetters('nofinal')">בלי סופיות</button>
+      <button class="preset" style="background:#999" onclick="presetLetters(false)">נקה</button>
+    </div>
+    <div class="chips" id="letterChips"></div>
+    <h3>קול והקראה</h3>
+    <div class="srow"><label><input type="checkbox" id="sAuto"> הקראה אוטומטית של כל צירוף</label></div>
+    <div class="srow">🗣️ קול: <select id="sVoice" style="font-size:1.1rem;border-radius:10px;padding:4px;max-width:260px"></select>
+      <button class="preset" style="background:#e76f51" onclick="readSettings();say('שָׁלוֹם')">נסה</button></div>
+    <div class="srow">🐢 מהירות: <input type="range" id="sRate" min="0.4" max="1.4" step="0.1"> 🎵 גובה: <input type="range" id="sPitch" min="0.5" max="2" step="0.1"></div>
+    <h3>כללי</h3>
+    <div class="srow"><label><input type="checkbox" id="sMascot"> 🦉 הצג את הינשוף המעודד</label></div>
+    <div class="stats" id="sCount" style="margin-top:14px"></div>
+    <div class="btns" style="margin-top:10px">
+      <button style="background:#2db84d" onclick="saveSettings()">💾 שמור וחזור למשחק</button>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
 <script>
-const letters=["א","ב","ג","ד","ה","ו","ז","ח","ט","י","כ","ל","מ","נ","ס","ע","פ","צ","ק","ר","ש","ת","ן","ם","ף","ץ"];
-const nikud=[["\u05B8","קָמָץ"],["\u05B7","פַּתָח"],["\u05B6","סֶגּוֹל"],["\u05B4","חִירִיק"],["\u05BB","קֻבּוּץ"],["\u05B0","שְׁוָא"],["\u05B5","צֵירֵי"],["\u05B9","חוֹלָם"],["","בלי ניקוד"]];
-const combos=[];
-letters.forEach(l=>nikud.forEach(n=>combos.push({t:l+n[0],l,n:n[1]})));
+let mode='read',retry=false,pool=[],order=[],pos=0,celebrating=false,busy=false;
+const seen=new Set(DB.seen);
+const card=document.getElementById('card');
 
-let order=[],pos=0,seen=new Set();
-const card=document.getElementById('card'),bar=document.getElementById('bar');
-
-// סרגל: שורה לכל ניקוד
-const cells=[];
-nikud.forEach((n,ni)=>{
-  const row=document.createElement('div');row.className='row';
-  letters.forEach((l,li)=>{
-    const idx=li*nikud.length+ni;
-    const c=document.createElement('div');c.className='cell';c.textContent=combos[idx].t;
-    c.onclick=()=>{pos=order.indexOf(idx);show();};
-    cells[idx]=c;row.appendChild(c);
+// ---------- סרגל הצירופים ----------
+let cells={};
+function buildBar(){
+  const bar=document.getElementById('bar');bar.innerHTML='';cells={};
+  NIKUD.forEach((n,ni)=>{
+    if(!DB.settings.nikud[ni])return;
+    const row=document.createElement('div');row.className='row';
+    LETTERS.forEach((l,li)=>{
+      if(!DB.settings.letters[li])return;
+      const c=COMBOS[li*NIKUD.length+ni];
+      const el=document.createElement('div');el.className='cell';el.textContent=c.t;
+      el.onclick=()=>{if(mode!=='read')setMode('read');let p=order.indexOf(c.i);if(p<0){order.splice(pos+1,0,c.i);p=pos+1;}pos=p;show();};
+      cells[c.i]=el;row.appendChild(el);
+    });
+    bar.appendChild(row);
   });
-  bar.appendChild(row);
-});
-
-function shuffleAll(){
-  order=[...combos.keys()];
-  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
-  pos=0;seen.clear();for(const k in results)delete results[k];show();
+  paintBar();
 }
+function paintBar(cur){
+  for(const i in cells){const el=cells[i],s=DB.stats[i];
+    el.classList.toggle('active',+i===cur);
+    el.classList.toggle('seen',seen.has(+i));
+    el.classList.toggle('ok',!!s&&s.last===true);
+    el.classList.toggle('bad',!!s&&s.last===false);}
+}
+
+// ---------- מאגר וסבב ----------
+function buildPool(){
+  const act=activeCombos();
+  pool=retry?act.filter(c=>isWeak(c.i)):act;
+  if(retry&&!pool.length){retry=false;document.getElementById('tabRetry').classList.remove('on');mascot('good','אין טעויות לתרגל! 🎉');pool=act;}
+  order=shuffle(pool.map(c=>c.i));pos=0;
+  updateRetryTab();
+}
+function resetRound(){seen.clear();DB.seen=[];saveDB();buildPool();render();}
+function updateRetryTab(){
+  const n=activeCombos().filter(c=>isWeak(c.i)).length;
+  document.getElementById('tabRetry').textContent=retry?`🔁 תרגול טעויות (${n}) ✖`:`🔁 תרגול טעויות (${n})`;
+}
+function toggleRetry(){retry=!retry;document.getElementById('tabRetry').classList.toggle('on',retry);buildPool();render();}
+function setMode(m){
+  mode=m;
+  document.getElementById('tabRead').classList.toggle('on',m==='read');
+  document.getElementById('tabQuiz').classList.toggle('on',m==='quiz');
+  document.getElementById('readView').style.display=m==='read'?'flex':'none';
+  document.getElementById('quizView').style.display=m==='quiz'?'flex':'none';
+  render();
+}
+function render(){mode==='read'?show():newQuestion();}
+
+// ---------- קריאה ----------
 function show(){
-  const idx=order[pos],c=combos[idx];
-  seen.add(idx);
+  if(!order.length)return;
+  const c=COMBOS[order[pos]];
+  seen.add(c.i);DB.seen=[...seen];saveDB();
   card.textContent=c.t;
   card.classList.remove('pop');void card.offsetWidth;card.classList.add('pop');
-  card.style.color=`hsl(${(idx*47)%360},70%,45%)`;
-  document.getElementById('name').textContent=c.n==='בלי ניקוד'?`האות ${c.l} בלי ניקוד`:`האות ${c.l} עם ${c.n}`;
-  document.getElementById('stats').textContent=`ראיתם ${seen.size} מתוך ${combos.length}`;
-  cells.forEach((el,i)=>{el.classList.toggle('active',i===idx);el.classList.toggle('seen',seen.has(i));el.classList.toggle('ok',results[i]===true);el.classList.toggle('bad',results[i]===false);});
-  const v=Object.values(results);
-  document.getElementById('score').textContent=`✔ הצלחתי: ${v.filter(x=>x).length}   |   ✘ לא הצלחתי: ${v.filter(x=>!x).length}`;
-  if(document.getElementById('auto').checked)speak();
-  cells[idx].scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+  card.style.color=`hsl(${(c.i*47)%360},70%,45%)`;
+  document.getElementById('name').textContent=comboName(c);
+  updateTexts(c.i);
+  if(DB.settings.auto)speakCur();
+  if(cells[c.i])cells[c.i].scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
 }
-// הקראה: הופכים את הצירוף להברה שהמנוע הקולי יקרא נכון
-const finals={"ן":"נ","ם":"מ","ף":"פ","ץ":"צ"};
-const tail=["\u05B8ה","\u05B7ה","\u05B6ה","\u05B4י","וּ","\u05B6ה","\u05B5י","וֹ",null];
-const names=["אָלֶף","בֵּית","גִּימֶל","דָּלֶת","הֵא","וָו","זַיִן","חֵית","טֵית","יוֹד","כָּף","לָמֶד","מֵם","נוּן","סָמֶךְ","עַיִן","פֵּא","צָדִי","קוֹף","רֵישׁ","שִׁין","תָּו","נוּן סוֹפִית","מֵם סוֹפִית","פֵּא סוֹפִית","צָדִי סוֹפִית"];
-let voices=[];
-function pickVoice(){
-  const all=speechSynthesis.getVoices();
-  voices=all.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('he'));
-  if(!voices.length)voices=all;
-  const sel=document.getElementById('voiceSel'),prevName=sel.value||localStorage.voice;
-  sel.innerHTML='';
-  voices.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name.replace(/Microsoft |Online \(Natural\)|- Hebrew \(Israel\)/g,'').trim();sel.appendChild(o);});
-  if(prevName&&voices.some(v=>v.name===prevName))sel.value=prevName;
+function updateTexts(cur){
+  const act=activeCombos(),seenAct=act.filter(c=>seen.has(c.i)).length;
+  document.getElementById('stats').textContent=(retry?'🔁 תרגול טעויות · ':'')+`ראיתם ${seenAct} מתוך ${act.length}`;
+  let ok=0,bad=0;act.forEach(c=>{const s=DB.stats[c.i];if(s){ok+=s.ok;bad+=s.bad;}});
+  document.getElementById('score').textContent=`✔ הצלחות: ${ok}   |   ✘ טעויות: ${bad}`;
+  paintBar(cur);updateRetryTab();
 }
-document.getElementById('voiceSel').onchange=e=>{localStorage.voice=e.target.value;speak();};
-if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
-function speak(){
-  if(!('speechSynthesis' in window))return;
-  const idx=order[pos],li=Math.floor(idx/nikud.length),ni=idx%nikud.length;
-  const base=finals[letters[li]]||letters[li];
-  const t=tail[ni];
-  const txt=(t===null)?base+("בכפ".includes(base)?"\u05BC":"")+"\u05B0":base+t;
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(txt);
-  u.lang='he-IL';u.rate=+document.getElementById('rate').value;u.pitch=+document.getElementById('pitch').value;
-  const v=voices.find(v=>v.name===document.getElementById('voiceSel').value);if(v)u.voice=v;
-  speechSynthesis.speak(u);
+function speakCur(){if(order.length)say(sayText(COMBOS[order[pos]]));}
+function move(d){if(!order.length)return;pos=(pos+d+order.length)%order.length;show();}
+function addPoints(ok){
+  setPoints(DB.points+(ok?10:-2.5));
+  if(DB.points>=100){celebrating=true;fireworks('🎉 כל הכבוד! זכית בממתק 🍭',()=>{setPoints(0);celebrating=false;});}
 }
-let points=0,celebrating=false;
-function setPoints(p){points=Math.max(0,Math.min(100,p));document.getElementById('fill').style.height=points+'%';document.getElementById('pts').textContent=points;}
-function fireworks(){
-  celebrating=true;
-  const cv=document.getElementById('fw'),x=cv.getContext('2d'),win=document.getElementById('win');
-  cv.width=innerWidth;cv.height=innerHeight;cv.style.display='block';win.style.display='flex';
-  let parts=[],t=0;
-  function boom(){const cx=Math.random()*cv.width,cy=Math.random()*cv.height*.6+40,h=Math.random()*360;
-    for(let i=0;i<80;i++){const a=Math.random()*Math.PI*2,s=Math.random()*6+2;parts.push({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:70,c:`hsl(${h+Math.random()*40},100%,60%)`});}}
-  (function loop(){
-    t++;if(t%18===0&&t<220)boom();
-    x.fillStyle='rgba(0,0,0,0.18)';x.fillRect(0,0,cv.width,cv.height);
-    parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.07;p.vx*=.98;p.l--;x.fillStyle=p.c;x.globalAlpha=Math.max(p.l/70,0);x.beginPath();x.arc(p.x,p.y,3,0,7);x.fill();});
-    x.globalAlpha=1;parts=parts.filter(p=>p.l>0);
-    if(t<300)requestAnimationFrame(loop);
-    else{cv.style.display='none';win.style.display='none';x.clearRect(0,0,cv.width,cv.height);setPoints(0);celebrating=false;}
-  })();
-  boom();
-}
-const results={};
+function setPoints(p){DB.points=Math.max(0,Math.min(100,p));saveDB();document.getElementById('fill').style.height=DB.points+'%';document.getElementById('pts').textContent=DB.points;}
 function mark(ok){
-  if(celebrating)return;
-  setPoints(points+(ok?10:-2.5));
-  if(points>=100)fireworks();
-  results[order[pos]]=ok;
+  if(celebrating||busy||!order.length)return;busy=true;
+  const i=order[pos];
+  record(i,ok,'read');addPoints(ok);mascot(ok?'good':'bad');
   card.style.boxShadow=ok?'0 12px 0 #2db84d':'0 12px 0 #e63946';
-  setTimeout(()=>{card.style.boxShadow='';next();},500);
+  setTimeout(()=>{card.style.boxShadow='';busy=false;
+    if(retry&&ok){order.splice(pos,1);if(!order.length){toggleRetry();mascot('good','סיימתם את כל הטעויות! 🏆');return;}pos=pos%order.length;show();}
+    else move(1);
+  },600);
 }
-function next(){pos=(pos+1)%order.length;show();}
-function prev(){pos=(pos-1+order.length)%order.length;show();}
-card.onclick=next;
-document.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key===' ')next();if(e.key==='ArrowRight')prev();};
-shuffleAll();
+card.onclick=()=>move(1);
+document.onkeydown=e=>{if(mode!=='read'||document.getElementById('settings').style.display==='flex')return;
+  if(e.key==='ArrowLeft'||e.key===' '){e.preventDefault();move(1);}if(e.key==='ArrowRight')move(-1);};
+
+// ---------- חידון: מצא את הצירוף ----------
+let qAnswer=null;
+function newQuestion(){
+  if(!order.length)return;
+  const c=COMBOS[order[pos]];qAnswer=c;
+  const act=activeCombos().filter(x=>x.i!==c.i);
+  // מסיחים: עדיפות לאותה אות או לאותו ניקוד
+  const near=shuffle(act.filter(x=>x.li===c.li||x.ni===c.ni)),far=shuffle(act.filter(x=>x.li!==c.li&&x.ni!==c.ni));
+  const opts=shuffle([c,...[...near,...far].slice(0,3)]);
+  const box=document.getElementById('opts');box.innerHTML='';
+  opts.forEach(o=>{const d=document.createElement('div');d.className='opt pop';d.textContent=o.t;d.onclick=()=>answer(o,d);box.appendChild(d);});
+  updateTexts(c.i);
+  setTimeout(speakQuiz,300);
+}
+function speakQuiz(){if(qAnswer)say(sayText(qAnswer));}
+function answer(o,el){
+  if(busy||celebrating)return;busy=true;
+  const ok=o.i===qAnswer.i;
+  record(qAnswer.i,ok,'quiz');addPoints(ok);mascot(ok?'good':'bad');
+  if(ok)el.classList.add('right');
+  else{el.classList.add('wrong');[...document.querySelectorAll('.opt')].find(d=>d.textContent===qAnswer.t).classList.add('right');setTimeout(speakQuiz,500);}
+  setTimeout(()=>{busy=false;
+    if(retry&&ok){order.splice(pos,1);if(!order.length){toggleRetry();mascot('good','סיימתם את כל הטעויות! 🏆');return;}pos=pos%order.length;}
+    else pos=(pos+1)%order.length;
+    newQuestion();
+  },ok?1100:2000);
+}
+
+// ---------- הגדרות ----------
+let tmpN,tmpL;
+function chips(id,items,arr){
+  const box=document.getElementById(id);box.innerHTML='';
+  items.forEach((html,k)=>{const d=document.createElement('div');d.className='chip'+(arr[k]?' on':'');d.innerHTML=html;
+    d.onclick=()=>{arr[k]=!arr[k];d.classList.toggle('on',arr[k]);countSel();};box.appendChild(d);});
+}
+function drawChips(){
+  chips('nikudChips',NIKUD.map(n=>`<b>בּ${n[0]}</b> ${n[1]}`),tmpN);
+  chips('letterChips',LETTERS.map(l=>`<b>${l}</b>`),tmpL);countSel();
+}
+function countSel(){
+  const n=tmpN.filter(Boolean).length*tmpL.filter(Boolean).length;
+  const el=document.getElementById('sCount');el.textContent=n?`נבחרו ${n} צירופים`:'⚠️ צריך לבחור לפחות ניקוד אחד ואות אחת';el.style.color=n?'#2a9d8f':'#e63946';
+}
+function presetNikud(list){tmpN=NIKUD.map((_,k)=>list.includes(k));drawChips();}
+function presetLetters(v){tmpL=LETTERS.map((_,k)=>v==='nofinal'?k<22:v);drawChips();}
+function fillVoices(){
+  const sel=document.getElementById('sVoice');sel.innerHTML='';
+  VOICES.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name.replace(/Microsoft |Online \(Natural\)|- Hebrew \(Israel\)/g,'').trim();sel.appendChild(o);});
+  if(VOICES.some(v=>v.name===DB.settings.voice))sel.value=DB.settings.voice;
+}
+document.addEventListener('voicesready',fillVoices);
+function openSettings(){
+  tmpN=[...DB.settings.nikud];tmpL=[...DB.settings.letters];drawChips();fillVoices();
+  const s=DB.settings;
+  document.getElementById('sAuto').checked=s.auto;document.getElementById('sRate').value=s.rate;
+  document.getElementById('sPitch').value=s.pitch;document.getElementById('sMascot').checked=s.mascot;
+  document.getElementById('settings').style.display='flex';
+}
+function readSettings(){
+  const s=DB.settings;
+  s.auto=document.getElementById('sAuto').checked;s.voice=document.getElementById('sVoice').value;
+  s.rate=+document.getElementById('sRate').value;s.pitch=+document.getElementById('sPitch').value;
+  s.mascot=document.getElementById('sMascot').checked;
+}
+function saveSettings(){
+  if(!tmpN.some(Boolean)||!tmpL.some(Boolean)){countSel();return;}
+  readSettings();DB.settings.nikud=tmpN;DB.settings.letters=tmpL;saveDB();
+  document.getElementById('settings').style.display='none';
+  buildBar();buildPool();render();
+}
+document.getElementById('settings').onclick=e=>{if(e.target.id==='settings')saveSettings();};
+
+// ---------- התחלה ----------
+setPoints(DB.points);
+buildBar();buildPool();render();
 </script>
 </body>
 </html>
