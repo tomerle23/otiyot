@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>משחק האותיות והניקוד</title>
+<style>
+  body{margin:0;font-family:"Arial Rounded MT Bold",Arial,sans-serif;background:linear-gradient(160deg,#ffecd2,#fcb69f);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+  h1{color:#fff;text-shadow:3px 3px 0 #e76f51;font-size:2.4rem;margin:18px 0 6px}
+  .stats{color:#6d3b2b;font-size:1.2rem;margin-bottom:10px}
+  .card{background:#fff;border-radius:40px;box-shadow:0 12px 0 #e76f51;width:min(80vw,380px);height:min(80vw,380px);display:flex;align-items:center;justify-content:center;font-size:min(48vw,240px);line-height:1;cursor:pointer;user-select:none}
+  .card.pop{animation:pop .45s}
+  @keyframes pop{0%{transform:scale(.6) rotate(-10deg)}70%{transform:scale(1.1) rotate(4deg)}100%{transform:scale(1)}}
+  .name{font-size:1.5rem;color:#6d3b2b;margin:20px 0 10px;min-height:1.8rem}
+  .btns{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+  button{font-size:1.4rem;border:none;border-radius:20px;padding:12px 26px;color:#fff;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25);font-family:inherit}
+  button:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .next{background:#2a9d8f}.prev{background:#e9c46a}.rnd{background:#8e7dbe}
+  .bar{margin:24px 0;width:95vw;background:rgba(255,255,255,.6);border-radius:20px;padding:10px;box-sizing:border-box}
+  .row{display:flex;gap:6px;overflow-x:auto;padding:6px 2px}
+  .cell{flex:0 0 auto;min-width:52px;height:52px;font-size:2rem;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;cursor:pointer;border:3px solid transparent}
+  .cell.seen{background:#d8f3dc}
+  .cell.ok{background:#2db84d;color:#fff}
+  .cell.bad{background:#e63946;color:#fff}
+  .cell.active{border-color:#e76f51;background:#ffe8d6}
+</style>
+</head>
+<body>
+<a href="ktiva.html" style="position:absolute;top:14px;left:14px;background:#fff;color:#e76f51;padding:8px 16px;border-radius:14px;text-decoration:none;font-weight:bold">✏️ לדף הכתיבה</a>
+<h1>🌟 משחק האותיות 🌟</h1>
+<div class="stats" id="stats"></div>
+<div class="card" id="card" title="לחצו למעבר"></div>
+<div class="name" id="name"></div>
+<div class="btns">
+  <button class="prev" onclick="prev()">➡ הקודם</button>
+  <button class="next" onclick="next()">הבא ⬅</button>
+  <button class="rnd" onclick="shuffleAll()">🎲 ערבב מחדש</button>
+  <button class="next" style="background:#e76f51" onclick="speak()">🔊 השמע</button>
+  <label style="font-size:1.2rem;color:#6d3b2b;align-self:center"><input type="checkbox" id="auto" checked> הקראה אוטומטית</label>
+</div>
+<div class="btns" style="margin-top:10px;font-size:1.1rem;color:#6d3b2b;align-items:center">
+  🗣️ קול: <select id="voiceSel" style="font-size:1.1rem;border-radius:10px;padding:4px"></select>
+  🐢 מהירות: <input type="range" id="rate" min="0.4" max="1.4" step="0.1" value="0.7">
+  🎵 גובה: <input type="range" id="pitch" min="0.5" max="2" step="0.1" value="1.2">
+</div>
+<div class="btns" style="margin-top:16px">
+  <button style="background:#2db84d;font-size:1.7rem" onclick="mark(true)">✔ הצלחתי</button>
+  <button style="background:#e63946;font-size:1.7rem" onclick="mark(false)">✘ לא הצלחתי</button>
+</div>
+<div class="stats" id="score" style="margin-top:12px"></div>
+<div class="bar" id="bar"></div>
+
+<script>
+const letters=["א","ב","ג","ד","ה","ו","ז","ח","ט","י","כ","ל","מ","נ","ס","ע","פ","צ","ק","ר","ש","ת","ן","ם","ף","ץ"];
+const nikud=[["\u05B8","קָמָץ"],["\u05B7","פַּתָח"],["\u05B6","סֶגּוֹל"],["\u05B4","חִירִיק"],["\u05BB","קֻבּוּץ"],["\u05B0","שְׁוָא"],["\u05B5","צֵירֵי"],["\u05B9","חוֹלָם"],["","בלי ניקוד"]];
+const combos=[];
+letters.forEach(l=>nikud.forEach(n=>combos.push({t:l+n[0],l,n:n[1]})));
+
+let order=[],pos=0,seen=new Set();
+const card=document.getElementById('card'),bar=document.getElementById('bar');
+
+// סרגל: שורה לכל ניקוד
+const cells=[];
+nikud.forEach((n,ni)=>{
+  const row=document.createElement('div');row.className='row';
+  letters.forEach((l,li)=>{
+    const idx=li*nikud.length+ni;
+    const c=document.createElement('div');c.className='cell';c.textContent=combos[idx].t;
+    c.onclick=()=>{pos=order.indexOf(idx);show();};
+    cells[idx]=c;row.appendChild(c);
+  });
+  bar.appendChild(row);
+});
+
+function shuffleAll(){
+  order=[...combos.keys()];
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;seen.clear();for(const k in results)delete results[k];show();
+}
+function show(){
+  const idx=order[pos],c=combos[idx];
+  seen.add(idx);
+  card.textContent=c.t;
+  card.classList.remove('pop');void card.offsetWidth;card.classList.add('pop');
+  card.style.color=`hsl(${(idx*47)%360},70%,45%)`;
+  document.getElementById('name').textContent=c.n==='בלי ניקוד'?`האות ${c.l} בלי ניקוד`:`האות ${c.l} עם ${c.n}`;
+  document.getElementById('stats').textContent=`ראיתם ${seen.size} מתוך ${combos.length}`;
+  cells.forEach((el,i)=>{el.classList.toggle('active',i===idx);el.classList.toggle('seen',seen.has(i));el.classList.toggle('ok',results[i]===true);el.classList.toggle('bad',results[i]===false);});
+  const v=Object.values(results);
+  document.getElementById('score').textContent=`✔ הצלחתי: ${v.filter(x=>x).length}   |   ✘ לא הצלחתי: ${v.filter(x=>!x).length}`;
+  if(document.getElementById('auto').checked)speak();
+  cells[idx].scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+}
+// הקראה: הופכים את הצירוף להברה שהמנוע הקולי יקרא נכון
+const finals={"ן":"נ","ם":"מ","ף":"פ","ץ":"צ"};
+const tail=["\u05B8ה","\u05B7ה","\u05B6ה","\u05B4י","וּ","\u05B6ה","\u05B5י","וֹ",null];
+const names=["אָלֶף","בֵּית","גִּימֶל","דָּלֶת","הֵא","וָו","זַיִן","חֵית","טֵית","יוֹד","כָּף","לָמֶד","מֵם","נוּן","סָמֶךְ","עַיִן","פֵּא","צָדִי","קוֹף","רֵישׁ","שִׁין","תָּו","נוּן סוֹפִית","מֵם סוֹפִית","פֵּא סוֹפִית","צָדִי סוֹפִית"];
+let voices=[];
+function pickVoice(){
+  const all=speechSynthesis.getVoices();
+  voices=all.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('he'));
+  if(!voices.length)voices=all;
+  const sel=document.getElementById('voiceSel'),prevName=sel.value||localStorage.voice;
+  sel.innerHTML='';
+  voices.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name.replace(/Microsoft |Online \(Natural\)|- Hebrew \(Israel\)/g,'').trim();sel.appendChild(o);});
+  if(prevName&&voices.some(v=>v.name===prevName))sel.value=prevName;
+}
+document.getElementById('voiceSel').onchange=e=>{localStorage.voice=e.target.value;speak();};
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
+function speak(){
+  if(!('speechSynthesis' in window))return;
+  const idx=order[pos],li=Math.floor(idx/nikud.length),ni=idx%nikud.length;
+  const base=finals[letters[li]]||letters[li];
+  const t=tail[ni];
+  const txt=(t===null)?base+("בכפ".includes(base)?"\u05BC":"")+"\u05B0":base+t;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(txt);
+  u.lang='he-IL';u.rate=+document.getElementById('rate').value;u.pitch=+document.getElementById('pitch').value;
+  const v=voices.find(v=>v.name===document.getElementById('voiceSel').value);if(v)u.voice=v;
+  speechSynthesis.speak(u);
+}
+const results={};
+function mark(ok){
+  results[order[pos]]=ok;
+  card.style.boxShadow=ok?'0 12px 0 #2db84d':'0 12px 0 #e63946';
+  setTimeout(()=>{card.style.boxShadow='';next();},500);
+}
+function next(){pos=(pos+1)%order.length;show();}
+function prev(){pos=(pos-1+order.length)%order.length;show();}
+card.onclick=next;
+document.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key===' ')next();if(e.key==='ArrowRight')prev();};
+shuffleAll();
+</script>
+</body>
+</html>

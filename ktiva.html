@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>כותבים אותיות</title>
+<style>
+  @font-face{font-family:"KtavYad";src:url("fonts/KtavYad.ttf") format("truetype")}
+  body{margin:0;font-family:"Arial Rounded MT Bold",Arial,sans-serif;background:linear-gradient(160deg,#d4fc79,#96e6a1);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+  h1{color:#fff;text-shadow:3px 3px 0 #2a9d8f;font-size:2.4rem;margin:14px 0 6px}
+  a.nav{position:absolute;top:14px;left:14px;background:#fff;color:#2a9d8f;padding:8px 16px;border-radius:14px;text-decoration:none;font-weight:bold}
+  .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:center;align-items:center;margin:10px}
+  .card{background:#fff;border-radius:30px;box-shadow:0 10px 0 #2a9d8f;width:min(42vw,360px);height:min(42vw,360px);display:flex;align-items:center;justify-content:center;font-size:min(30vw,260px);color:#264653;user-select:none}
+  .board{position:relative;width:min(42vw,360px);height:min(42vw,360px);background:#fffef5;border-radius:30px;box-shadow:0 10px 0 #e9c46a;
+    background-image:linear-gradient(#e0e0e0 1px,transparent 1px);background-size:100% 25%}
+  .ghost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(30vw,260px);color:#000;opacity:.18;pointer-events:none;user-select:none}
+  canvas{position:absolute;inset:0;width:100%;height:100%;background:transparent;border-radius:30px;cursor:crosshair;touch-action:none}
+  .btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:14px}
+  button{font-size:1.3rem;border:none;border-radius:18px;padding:10px 22px;color:#fff;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.25);font-family:inherit}
+  button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .color{width:40px;height:40px;border-radius:50%;padding:0;border:4px solid #fff}
+  .color.sel{border-color:#264653}
+  .bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:95vw;margin:10px 0 24px}
+  .cell{min-width:48px;height:48px;font-size:1.9rem;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;cursor:pointer;border:3px solid transparent}
+  body.ksav .card, body.ksav .ghost, body.ksav .cell{font-family:"KtavYad",cursive}
+  .cell.active{border-color:#e76f51;background:#ffe8d6}
+  .cell.done{background:#b7e4c7}
+</style>
+</head>
+<body>
+<a class="nav" href="otiyot.html">📖 לדף הקריאה</a>
+<h1>✏️ כותבים אותיות ✏️</h1>
+<div class="wrap">
+  <div class="card" id="card"></div>
+  <div class="board">
+    <div class="ghost" id="ghost"></div>
+    <canvas id="cv" width="720" height="720"></canvas>
+  </div>
+</div>
+<div class="btns">
+  <button style="background:#e9c46a" onclick="move(-1)">➡ הקודמת</button>
+  <button style="background:#2a9d8f" onclick="move(1)">הבאה ⬅</button>
+  <button style="background:#e63946" onclick="clearCv()">🧽 מחק</button>
+  <button style="background:#8e7dbe" onclick="toggleGhost()">👻 קו עזר</button>
+  <button id="fontBtn" style="background:#f4a261" onclick="toggleFont()">✍️ כתב</button>
+  <button style="background:#2db84d" onclick="done()">✔ סיימתי</button>
+</div>
+<div class="btns" id="colors"></div>
+<div class="bar" id="bar"></div>
+
+<script>
+const letters=["א","ב","ג","ד","ה","ו","ז","ח","ט","י","כ","ל","מ","נ","ס","ע","פ","צ","ק","ר","ש","ת","ן","ם","ף","ץ"];
+let cur=0,ghostOn=true,color="#264653";
+const doneSet=new Set();
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=22;
+
+// צבעים
+["#264653","#e63946","#2a9d8f","#f4a261","#8e7dbe","#1d4ed8"].forEach((c,i)=>{
+  const b=document.createElement('button');b.className='color'+(i?'':' sel');b.style.background=c;
+  b.onclick=()=>{color=c;document.querySelectorAll('.color').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');};
+  document.getElementById('colors').appendChild(b);
+});
+
+// סרגל
+const cells=letters.map((l,i)=>{
+  const c=document.createElement('div');c.className='cell';c.textContent=l;
+  c.onclick=()=>{cur=i;show();};
+  document.getElementById('bar').appendChild(c);return c;
+});
+
+// ציור (עכבר ומגע)
+let drawing=false;
+function pt(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];}
+cv.addEventListener('pointerdown',e=>{drawing=true;cv.setPointerCapture(e.pointerId);const[x,y]=pt(e);ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.1,y);ctx.stroke();});
+cv.addEventListener('pointermove',e=>{if(!drawing)return;const[x,y]=pt(e);ctx.lineTo(x,y);ctx.stroke();});
+['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,()=>drawing=false));
+
+function clearCv(){ctx.clearRect(0,0,cv.width,cv.height);}
+function toggleGhost(){ghostOn=!ghostOn;document.getElementById('ghost').style.display=ghostOn?'flex':'none';}
+function toggleFont(){const k=document.body.classList.toggle('ksav');document.getElementById('fontBtn').textContent=k?'🔤 דפוס':'✍️ כתב';}
+function show(){
+  document.getElementById('card').textContent=letters[cur];
+  document.getElementById('ghost').textContent=letters[cur];
+  clearCv();
+  cells.forEach((c,i)=>{c.classList.toggle('active',i===cur);c.classList.toggle('done',doneSet.has(i));});
+}
+function move(d){cur=(cur+d+letters.length)%letters.length;show();}
+function done(){doneSet.add(cur);const bd=document.querySelector('.board');bd.style.boxShadow='0 10px 0 #2db84d';setTimeout(()=>{bd.style.boxShadow='';move(1);},600);}
+show();
+</script>
+</body>
+</html>
