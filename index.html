@@ -23,10 +23,20 @@
   .cell.ok{background:#2db84d;color:#fff}
   .cell.bad{background:#e63946;color:#fff}
   .cell.active{border-color:#e76f51;background:#ffe8d6}
+  .meter{position:fixed;left:18px;top:50%;transform:translateY(-45%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:5}
+  .meter .prize{font-size:2.6rem;animation:wob 1.5s infinite}
+  @keyframes wob{50%{transform:rotate(12deg) scale(1.1)}}
+  .tube{width:44px;height:min(55vh,420px);background:#fff;border-radius:24px;border:4px solid #fff;box-shadow:0 0 0 3px #e76f51;position:relative;overflow:hidden}
+  .fill{position:absolute;bottom:0;left:0;right:0;height:0;background:linear-gradient(0deg,#f4a261,#e76f51,#ff006e);transition:height .5s}
+  .pts{font-size:1.3rem;font-weight:bold;color:#6d3b2b;background:#fff;border-radius:12px;padding:2px 10px}
+  #fw{position:fixed;inset:0;pointer-events:none;z-index:50;display:none}
+  .win{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:4rem;color:#fff;text-shadow:4px 4px 0 #e76f51;z-index:51;pointer-events:none}
 </style>
 </head>
 <body>
 <a href="ktiva.html" style="position:absolute;top:14px;left:14px;background:#fff;color:#e76f51;padding:8px 16px;border-radius:14px;text-decoration:none;font-weight:bold">✏️ לדף הכתיבה</a>
+<div class="meter"><div class="prize">🍭</div><div class="tube"><div class="fill" id="fill"></div></div><div class="pts" id="pts">0</div></div>
+<canvas id="fw"></canvas><div class="win" id="win">🎉 כל הכבוד! זכית בממתק 🍭</div>
 <h1>🌟 משחק האותיות 🌟</h1>
 <div class="stats" id="stats"></div>
 <div class="card" id="card" title="לחצו למעבר"></div>
@@ -119,8 +129,30 @@ function speak(){
   const v=voices.find(v=>v.name===document.getElementById('voiceSel').value);if(v)u.voice=v;
   speechSynthesis.speak(u);
 }
+let points=0,celebrating=false;
+function setPoints(p){points=Math.max(0,Math.min(100,p));document.getElementById('fill').style.height=points+'%';document.getElementById('pts').textContent=points;}
+function fireworks(){
+  celebrating=true;
+  const cv=document.getElementById('fw'),x=cv.getContext('2d'),win=document.getElementById('win');
+  cv.width=innerWidth;cv.height=innerHeight;cv.style.display='block';win.style.display='flex';
+  let parts=[],t=0;
+  function boom(){const cx=Math.random()*cv.width,cy=Math.random()*cv.height*.6+40,h=Math.random()*360;
+    for(let i=0;i<80;i++){const a=Math.random()*Math.PI*2,s=Math.random()*6+2;parts.push({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:70,c:`hsl(${h+Math.random()*40},100%,60%)`});}}
+  (function loop(){
+    t++;if(t%18===0&&t<220)boom();
+    x.fillStyle='rgba(0,0,0,0.18)';x.fillRect(0,0,cv.width,cv.height);
+    parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.07;p.vx*=.98;p.l--;x.fillStyle=p.c;x.globalAlpha=Math.max(p.l/70,0);x.beginPath();x.arc(p.x,p.y,3,0,7);x.fill();});
+    x.globalAlpha=1;parts=parts.filter(p=>p.l>0);
+    if(t<300)requestAnimationFrame(loop);
+    else{cv.style.display='none';win.style.display='none';x.clearRect(0,0,cv.width,cv.height);setPoints(0);celebrating=false;}
+  })();
+  boom();
+}
 const results={};
 function mark(ok){
+  if(celebrating)return;
+  setPoints(points+(ok?10:-2.5));
+  if(points>=100)fireworks();
   results[order[pos]]=ok;
   card.style.boxShadow=ok?'0 12px 0 #2db84d':'0 12px 0 #e63946';
   setTimeout(()=>{card.style.boxShadow='';next();},500);
