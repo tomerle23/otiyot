@@ -21,8 +21,8 @@
   .btns{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
   button{font-size:1.4rem;border:none;border-radius:20px;padding:12px 26px;color:#fff;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25);font-family:inherit}
   button:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
-  .bar{margin:24px 0 110px;width:95vw;background:rgba(255,255,255,.6);border-radius:20px;padding:10px;box-sizing:border-box}
-  .row{display:flex;gap:6px;overflow-x:auto;padding:6px 2px}
+  .bar{margin:24px 0 110px 80px;width:calc(95vw - 80px);background:rgba(255,255,255,.6);border-radius:20px;padding:10px;box-sizing:border-box}
+  .row{display:flex;gap:6px;overflow-x:auto;padding:6px 2px;position:relative}
   .cell{flex:0 0 auto;min-width:52px;height:52px;font-size:2rem;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;cursor:pointer;border:3px solid transparent}
   .cell.seen{background:#d8f3dc}
   .cell.ok{background:#2db84d;color:#fff}
@@ -60,6 +60,7 @@
 <div class="topnav">
   <a href="ktiva.html">✏️ דף הכתיבה</a>
   <a href="horim.html">📊 דף הורים</a>
+  <a href="haklata.html">🎙️ הקלטות</a>
   <span onclick="openSettings()">⚙️ הגדרות</span>
 </div>
 <div class="meter"><div class="prize">🍭</div><div class="tube"><div class="fill" id="fill"></div></div><div class="pts" id="pts">0</div></div>
@@ -126,6 +127,10 @@
     <div class="srow">🐢 מהירות: <input type="range" id="sRate" min="0.4" max="1.4" step="0.1"> 🎵 גובה: <input type="range" id="sPitch" min="0.5" max="2" step="0.1"></div>
     <h3>כללי</h3>
     <div class="srow"><label><input type="checkbox" id="sMascot"> 🦉 הצג את הינשוף המעודד</label></div>
+    <div class="srow"><label><input type="checkbox" id="sMascotVoice"> 🗣️ הינשוף מדבר בקול</label></div>
+    <h3>🎙️ הקלטות של ההורה</h3>
+    <div class="srow"><label><input type="checkbox" id="sUseRec"> להשמיע את ההקלטות שלי כשיש (במקום קול ממוחשב)</label></div>
+    <div class="srow"><a href="haklata.html" style="color:#e76f51;font-weight:bold">🎙️ לדף ההקלטות ←</a> <span id="recCount" style="color:#666"></span></div>
     <div class="stats" id="sCount" style="margin-top:14px"></div>
     <div class="btns" style="margin-top:10px">
       <button style="background:#2db84d" onclick="saveSettings()">💾 שמור וחזור למשחק</button>
@@ -200,7 +205,7 @@ function show(){
   document.getElementById('name').textContent=comboName(c);
   updateTexts(c.i);
   if(DB.settings.auto)speakCur();
-  if(cells[c.i])cells[c.i].scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+  if(cells[c.i]){const el=cells[c.i],row=el.parentElement;const a=el.getBoundingClientRect(),b=row.getBoundingClientRect();row.scrollBy({left:(a.left+a.width/2)-(b.left+b.width/2),behavior:'smooth'});}
 }
 function updateTexts(cur){
   const act=activeCombos(),seenAct=act.filter(c=>seen.has(c.i)).length;
@@ -209,7 +214,7 @@ function updateTexts(cur){
   document.getElementById('score').textContent=`✔ הצלחות: ${ok}   |   ✘ טעויות: ${bad}`;
   paintBar(cur);updateRetryTab();
 }
-function speakCur(){if(order.length)say(sayText(COMBOS[order[pos]]));}
+function speakCur(){if(order.length)speakCombo(COMBOS[order[pos]]);}
 function move(d){if(!order.length)return;pos=(pos+d+order.length)%order.length;show();}
 function addPoints(ok){
   setPoints(DB.points+(ok?10:-2.5));
@@ -219,12 +224,12 @@ function setPoints(p){DB.points=Math.max(0,Math.min(100,p));saveDB();document.ge
 function mark(ok){
   if(celebrating||busy||!order.length)return;busy=true;
   const i=order[pos];
-  record(i,ok,'read');addPoints(ok);mascot(ok?'good':'bad');
+  record(i,ok,'read');addPoints(ok);
   card.style.boxShadow=ok?'0 12px 0 #2db84d':'0 12px 0 #e63946';
-  setTimeout(()=>{card.style.boxShadow='';busy=false;
+  mascot(ok?'good':'bad',null,()=>{card.style.boxShadow='';busy=false;
     if(retry&&ok){order.splice(pos,1);if(!order.length){toggleRetry();mascot('good','סיימתם את כל הטעויות! 🏆');return;}pos=pos%order.length;show();}
     else move(1);
-  },600);
+  });
 }
 card.onclick=()=>move(1);
 document.onkeydown=e=>{if(mode!=='read'||document.getElementById('settings').style.display==='flex')return;
@@ -244,18 +249,20 @@ function newQuestion(){
   updateTexts(c.i);
   setTimeout(speakQuiz,300);
 }
-function speakQuiz(){if(qAnswer)say(sayText(qAnswer));}
+function speakQuiz(){if(qAnswer)speakCombo(qAnswer);}
 function answer(o,el){
   if(busy||celebrating)return;busy=true;
   const ok=o.i===qAnswer.i;
-  record(qAnswer.i,ok,'quiz');addPoints(ok);mascot(ok?'good':'bad');
+  record(qAnswer.i,ok,'quiz');addPoints(ok);
   if(ok)el.classList.add('right');
-  else{el.classList.add('wrong');[...document.querySelectorAll('.opt')].find(d=>d.textContent===qAnswer.t).classList.add('right');setTimeout(speakQuiz,500);}
-  setTimeout(()=>{busy=false;
+  else{el.classList.add('wrong');[...document.querySelectorAll('.opt')].find(d=>d.textContent===qAnswer.t).classList.add('right');}
+  const nextQ=()=>{busy=false;
     if(retry&&ok){order.splice(pos,1);if(!order.length){toggleRetry();mascot('good','סיימתם את כל הטעויות! 🏆');return;}pos=pos%order.length;}
     else pos=(pos+1)%order.length;
     newQuestion();
-  },ok?1100:2000);
+  };
+  // בטעות: הינשוף מעודד, משמיעים שוב את התשובה הנכונה וממשיכים
+  mascot(ok?'good':'bad',null,()=>ok?setTimeout(nextQ,300):speakCombo(qAnswer,()=>setTimeout(nextQ,700)));
 }
 
 // ---------- הגדרות ----------
@@ -286,6 +293,8 @@ function openSettings(){
   const s=DB.settings;
   document.getElementById('sAuto').checked=s.auto;document.getElementById('sRate').value=s.rate;
   document.getElementById('sPitch').value=s.pitch;document.getElementById('sMascot').checked=s.mascot;
+  document.getElementById('sMascotVoice').checked=s.mascotVoice;document.getElementById('sUseRec').checked=s.useRec;
+  document.getElementById('recCount').textContent=`(${Object.keys(REC.urls).length} מתוך ${COMBOS.length} הוקלטו)`;
   document.getElementById('settings').style.display='flex';
 }
 function readSettings(){
@@ -293,6 +302,7 @@ function readSettings(){
   s.auto=document.getElementById('sAuto').checked;s.voice=document.getElementById('sVoice').value;
   s.rate=+document.getElementById('sRate').value;s.pitch=+document.getElementById('sPitch').value;
   s.mascot=document.getElementById('sMascot').checked;
+  s.mascotVoice=document.getElementById('sMascotVoice').checked;s.useRec=document.getElementById('sUseRec').checked;
 }
 function saveSettings(){
   if(!tmpN.some(Boolean)||!tmpL.some(Boolean)){countSel();return;}

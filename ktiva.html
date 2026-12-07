@@ -37,6 +37,7 @@
 <div class="topnav">
   <a href="index.html">📖 דף הקריאה</a>
   <a href="horim.html">📊 דף הורים</a>
+  <a href="haklata.html">🎙️ הקלטות</a>
 </div>
 <h1>✏️ כותבים אותיות ✏️</h1>
 <div class="wrap">
@@ -53,7 +54,7 @@
   <button style="background:#2a9d8f" onclick="move(1)">הבאה ⬅</button>
   <button style="background:#e63946" onclick="clearCv()">🧽 מחק</button>
   <button style="background:#8e7dbe" onclick="toggleGhost()">👻 קו עזר</button>
-  <button style="background:#1d4ed8" onclick="animate()">🎬 איך כותבים?</button>
+  <button style="background:#1d4ed8" onclick="showStrokes()">🎬 איך כותבים?</button>
   <button id="fontBtn" style="background:#f4a261" onclick="toggleFont()">✍️ כתב</button>
   <button style="background:#2db84d" onclick="check()">✔ בדוק אותי</button>
 </div>
@@ -124,18 +125,18 @@ function check(){
   if(nD<6){mascot('hi','קודם ציירו את האות על הלוח ✏️');return;}
   const off=document.createElement('canvas');off.width=off.height=W;const octx=off.getContext('2d');
   drawLetter(octx,LETTERS[cur],'#000');
-  const L=grid(octx),dL=dilate(L,2),dD=dilate(D,2);
+  const L=grid(octx),dL=dilate(L,2),dD=dilate(D,1);
   let nL=0,cov=0,prec=0;
   for(let k=0;k<G*G;k++){if(L[k]){nL++;if(dD[k])cov++;}if(D[k]&&dL[k])prec++;}
   cov/=nL;prec/=nD;
   const f=2*cov*prec/(cov+prec||1);
-  const stars=f>=.72?3:f>=.52?2:f>=.32?1:0;
+  const stars=f>=.8?3:f>=.6?2:f>=.4?1:0;
   const st=document.getElementById('stars');
   st.textContent=stars?'⭐'.repeat(stars):'🙈';st.classList.remove('show');void st.offsetWidth;st.classList.add('show');
   const w=DB.write[cur]||(DB.write[cur]={best:0,tries:0,sum:0});
   w.tries++;w.sum+=stars;w.best=Math.max(w.best,stars);
   DB.history.push({w:cur,s:stars,k:'write',d:Date.now()});saveDB();
-  if(stars>=2){mascot('good',stars===3?'מושלם! ⭐⭐⭐':'יפה מאוד! ⭐⭐');if(DB.settings.auto)say(PRAISE[0]);setTimeout(()=>move(1),1800);}
+  if(stars>=2){mascot('good',stars===3?'מושלם! ⭐⭐⭐':'יפה מאוד! ⭐⭐',()=>setTimeout(()=>move(1),500));}
   else mascot('bad',stars===1?'כמעט! נסו לעבור על הקו העזר':'בואו ננסה שוב, אפשר ללחוץ על 🎬');
   paintBar();
 }
@@ -179,7 +180,7 @@ function refBox(){ // התיבה של "ם" על הלוח
   for(let y=0;y<W;y+=2)for(let x=0;x<W;x+=2)if(d[(y*W+x)*4+3]>60){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
   return{x0,y0,w:x1-x0,h:y1-y0};
 }
-function animate(){
+function showStrokes(){
   if(ksav){mascot('hi','האנימציה זמינה באותיות דפוס 🔤');return;}
   const id=++animId,b=refBox(),strokes=STROKES[LETTERS[cur]];
   const map=p=>[b.x0+(p[0]-20)/60*b.w,b.y0+(p[1]-20)/60*b.h];

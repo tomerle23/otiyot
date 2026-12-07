@@ -10,7 +10,7 @@ function comboName(c){return c.ni===8?`האות ${c.l} בלי ניקוד`:`הא�
 
 // ===== שמירת התקדמות (localStorage) =====
 const DB_KEY='otiyotData';
-function dbDefaults(){return{settings:{nikud:NIKUD.map(()=>true),letters:LETTERS.map(()=>true),auto:true,voice:'',rate:0.7,pitch:1.2,mascot:true},stats:{},points:0,seen:[],write:{},history:[]};}
+function dbDefaults(){return{settings:{nikud:NIKUD.map(()=>true),letters:LETTERS.map(()=>true),auto:true,voice:'',rate:0.7,pitch:1.2,mascot:true,mascotVoice:true,useRec:true},stats:{},points:0,seen:[],write:{},history:[]};}
 let DB=(()=>{try{const d=JSON.parse(localStorage.getItem(DB_KEY));if(d){const def=dbDefaults();return{...def,...d,settings:{...def.settings,...d.settings}};}}catch(e){}return dbDefaults();})();
 function saveDB(){try{localStorage.setItem(DB_KEY,JSON.stringify(DB));}catch(e){}}
 function activeCombos(){return COMBOS.filter(c=>DB.settings.nikud[c.ni]&&DB.settings.letters[c.li]);}
@@ -28,13 +28,38 @@ function sayText(c){const base=FINALS[c.l]||c.l,t=TAIL[c.ni];return t===null?bas
 let VOICES=[];
 function loadVoices(){const all=speechSynthesis.getVoices();VOICES=all.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('he'));if(!VOICES.length)VOICES=all;document.dispatchEvent(new Event('voicesready'));}
 if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
-function say(text){
-  if(!('speechSynthesis' in window))return;
-  speechSynthesis.cancel();
+let curAudio=null;
+function stopAll(){if('speechSynthesis' in window)speechSynthesis.cancel();if(curAudio){curAudio.onended=null;curAudio.pause();curAudio=null;}}
+function once(f){let done=false;return()=>{if(!done){done=true;f&&f();}};}
+function say(text,onend,opts){
+  const end=once(onend);
+  if(!('speechSynthesis' in window)){setTimeout(end,500);return;}
+  stopAll();
   const u=new SpeechSynthesisUtterance(text);
-  u.lang='he-IL';u.rate=DB.settings.rate;u.pitch=DB.settings.pitch;
+  u.lang='he-IL';u.rate=(opts&&opts.rate)||DB.settings.rate;u.pitch=(opts&&opts.pitch)||DB.settings.pitch;
   const v=VOICES.find(v=>v.name===DB.settings.voice);if(v)u.voice=v;
+  u.onend=end;u.onerror=end;
+  setTimeout(end,Math.max(2500,text.length*250));   // גיבוי אם הדפדפן לא מדווח על סיום
   speechSynthesis.speak(u);
+}
+
+// ===== הקלטות של ההורה (IndexedDB) =====
+const REC={urls:{}};
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('otiyotRec',1);r.onupgradeneeded=()=>r.result.createObjectStore('rec');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function recAll(){const db=await idb();return new Promise(res=>{const out={},q=db.transaction('rec').objectStore('rec').openCursor();
+  q.onsuccess=()=>{const c=q.result;if(c){out[c.key]=c.value;c.continue();}else res(out);};q.onerror=()=>res(out);});}
+async function recPut(k,blob){k=+k;const db=await idb();return new Promise(res=>{const tx=db.transaction('rec','readwrite');tx.objectStore('rec').put(blob,k);tx.oncomplete=()=>{if(REC.urls[k])URL.revokeObjectURL(REC.urls[k]);REC.urls[k]=URL.createObjectURL(blob);res();};});}
+async function recDel(k){k=+k;const db=await idb();return new Promise(res=>{const tx=db.transaction('rec','readwrite');tx.objectStore('rec').delete(k);tx.oncomplete=()=>{delete REC.urls[k];res();};});}
+REC.ready=(async()=>{try{const all=await recAll();for(const k in all)REC.urls[k]=URL.createObjectURL(all[k]);}catch(e){}})();
+function playUrl(url,onend){
+  const end=once(onend);stopAll();
+  curAudio=new Audio(url);curAudio.onended=end;curAudio.onerror=end;
+  curAudio.play().catch(end);
+}
+// השמעת צירוף: הקלטה של ההורה אם יש, אחרת קול ממוחשב
+function speakCombo(c,onend){
+  const url=REC.urls[c.i];
+  if(url&&DB.settings.useRec)playUrl(url,onend);else say(sayText(c),onend);
 }
 
 // ===== דמות מלווה (ינשוף) =====
@@ -43,29 +68,44 @@ const ENCOURAGE=["לא נורא, ננסה שוב!","כמעט! בפעם הבאה 
 (function(){
   const st=document.createElement('style');
   st.textContent=`#mascot{position:fixed;right:14px;bottom:14px;z-index:40;display:flex;align-items:flex-end;gap:6px;pointer-events:none;flex-direction:row-reverse}
-  #mascot .owl{font-size:4.2rem;filter:drop-shadow(0 4px 0 rgba(0,0,0,.2));transition:transform .3s}
-  #mascot .owl.jump{animation:owlj .6s}
-  #mascot .owl.sad{animation:owls .6s}
+  #mascot .owl{font-size:5.5rem;filter:drop-shadow(0 4px 0 rgba(0,0,0,.2));transition:transform .35s;transform-origin:bottom right}
+  #mascot .owl.talk{transform:scale(1.9)}
+  #mascot .owl.talk span{display:inline-block}
+  #mascot .owl span{display:inline-block}
+  #mascot .owl span.jump{animation:owlj .6s}
+  #mascot .owl span.sad{animation:owls .6s}
+  /* jump/sad על ה-span, ההגדלה על owl */
   @keyframes owlj{30%{transform:translateY(-30px) rotate(-10deg)}60%{transform:translateY(0) rotate(8deg)}}
   @keyframes owls{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
-  #mascot .bubble{background:#fff;border-radius:18px 18px 4px 18px;padding:10px 16px;font-size:1.3rem;color:#333;box-shadow:0 4px 0 rgba(0,0,0,.15);margin-bottom:46px;opacity:0;transform:scale(.6);transition:all .25s;max-width:220px}
+  #mascot .bubble{background:#fff;border-radius:18px 18px 4px 18px;padding:10px 16px;font-size:1.3rem;color:#333;box-shadow:0 4px 0 rgba(0,0,0,.15);margin-bottom:46px;opacity:0;transform:scale(.6);transition:all .25s;max-width:240px}
+  #mascot.talking .bubble{font-size:1.8rem;margin-bottom:120px;margin-right:60px;max-width:320px}
   #mascot .bubble.show{opacity:1;transform:scale(1)}
   #fwCanvas{position:fixed;inset:0;pointer-events:none;z-index:50;display:none}
   #fwWin{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;font-size:clamp(2rem,7vw,4rem);color:#fff;text-shadow:4px 4px 0 #e76f51;z-index:51;pointer-events:none}`;
   document.head.appendChild(st);
 })();
 let mascotTimer=null;
-function mascot(type,text){
-  if(!DB.settings.mascot)return;
+// הינשוף מדבר: מציג בועה, גדל ומקריא בקול גבוה. onend נקרא כשסיים לדבר.
+function mascot(type,text,onend){
+  const end=once(onend);
+  if(!DB.settings.mascot){setTimeout(end,600);return;}
   let m=document.getElementById('mascot');
-  if(!m){m=document.createElement('div');m.id='mascot';m.innerHTML='<div class="owl">🦉</div><div class="bubble"></div>';document.body.appendChild(m);}
+  if(!m){m=document.createElement('div');m.id='mascot';m.innerHTML='<div class="owl"><span>🦉</span></div><div class="bubble"></div>';document.body.appendChild(m);}
   const owl=m.querySelector('.owl'),b=m.querySelector('.bubble');
   const list=type==='good'?PRAISE:type==='bad'?ENCOURAGE:null;
-  b.textContent=text||(list?list[Math.floor(Math.random()*list.length)]:'');
-  owl.className='owl';void owl.offsetWidth;owl.classList.add(type==='bad'?'sad':'jump');
-  b.classList.add('show');clearTimeout(mascotTimer);mascotTimer=setTimeout(()=>b.classList.remove('show'),2600);
+  const msg=text||(list?list[Math.floor(Math.random()*list.length)]:'');
+  b.textContent=msg;
+  const ic=owl.querySelector('span');ic.className='';void ic.offsetWidth;ic.classList.add(type==='bad'?'sad':'jump');
+  b.classList.add('show');clearTimeout(mascotTimer);
+  const tStart=Date.now();
+  const finish=()=>setTimeout(()=>{owl.classList.remove('talk');m.classList.remove('talking');mascotTimer=setTimeout(()=>b.classList.remove('show'),1200);end();},Math.max(0,1400-(Date.now()-tStart)));
+  if(DB.settings.mascotVoice){
+    owl.classList.add('talk');m.classList.add('talking');
+    const spoken=msg.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F\u2B50]/gu,'').trim();
+    say(spoken,finish,{pitch:1.8,rate:1});
+  }else{mascotTimer=setTimeout(()=>b.classList.remove('show'),2600);setTimeout(end,700);}
 }
-document.addEventListener('DOMContentLoaded',()=>{if(DB.settings.mascot)mascot('hi','שלום! בואו נלמד 😊');});
+document.addEventListener('DOMContentLoaded',()=>{if(DB.settings.mascot){const v=DB.settings.mascotVoice;DB.settings.mascotVoice=false;mascot('hi','שלום! בואו נלמד 😊');DB.settings.mascotVoice=v;}});
 
 // ===== זיקוקים =====
 function fireworks(msg,done){

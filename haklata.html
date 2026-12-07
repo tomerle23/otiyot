@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>הקלטות ההורה</title>
+<style>
+  body{margin:0;font-family:"Arial Rounded MT Bold",Arial,sans-serif;background:linear-gradient(160deg,#e0c3fc,#8ec5fc);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+  h1{color:#fff;text-shadow:3px 3px 0 #6c5ce7;font-size:2.2rem;margin:56px 0 4px;text-align:center}
+  .sub{color:#2d3436;font-size:1.1rem;margin-bottom:12px;text-align:center;max-width:600px;padding:0 10px}
+  .topnav{position:absolute;top:12px;left:12px;display:flex;gap:10px;flex-wrap:wrap}
+  .topnav a{background:#fff;color:#6c5ce7;padding:8px 16px;border-radius:14px;text-decoration:none;font-weight:bold;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+  .card{background:#fff;border-radius:36px;box-shadow:0 10px 0 #6c5ce7;width:min(70vw,300px);height:min(70vw,300px);display:flex;align-items:center;justify-content:center;font-size:min(40vw,190px);position:relative;user-select:none}
+  .card .badge{position:absolute;top:12px;left:16px;font-size:1.1rem;background:#2db84d;color:#fff;border-radius:12px;padding:4px 10px;display:none}
+  .card.has .badge{display:block}
+  .card.rec{box-shadow:0 10px 0 #e63946;animation:pulse 1s infinite}
+  @keyframes pulse{50%{transform:scale(1.03)}}
+  .name{font-size:1.4rem;color:#2d3436;margin:16px 0 8px}
+  .btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:8px}
+  button{font-size:1.3rem;border:none;border-radius:18px;padding:10px 22px;color:#fff;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.25);font-family:inherit}
+  button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+  button:disabled{opacity:.4;cursor:default}
+  #recBtn{background:#e63946;font-size:1.7rem;padding:14px 34px}
+  #recBtn.on{background:#264653}
+  .timer{height:8px;width:min(70vw,300px);background:#fff;border-radius:6px;overflow:hidden;margin-top:10px}
+  .timer div{height:100%;width:0;background:#e63946}
+  .opts{font-size:1.1rem;color:#2d3436;display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin:6px}
+  .bar{margin:18px 0 110px;width:95vw;background:rgba(255,255,255,.6);border-radius:20px;padding:10px;box-sizing:border-box}
+  .row{display:flex;gap:6px;overflow-x:auto;padding:6px 2px}
+  .cell{flex:0 0 auto;min-width:50px;height:50px;font-size:1.9rem;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;cursor:pointer;border:3px solid transparent}
+  .cell.has{background:#2db84d;color:#fff}
+  .cell.active{border-color:#e63946;transform:scale(1.08)}
+  .msg{color:#e63946;font-weight:bold;margin:6px;text-align:center}
+</style>
+</head>
+<body>
+<div class="topnav">
+  <a href="index.html">📖 דף הקריאה</a>
+  <a href="ktiva.html">✏️ דף הכתיבה</a>
+  <a href="horim.html">📊 דף הורים</a>
+</div>
+<h1>🎙️ הקלטות של אבא ואמא</h1>
+<div class="sub">הקליטו את הקול שלכם לכל צירוף. בדף הקריאה ובחידון הילד ישמע את ההקלטה שלכם במקום הקול הממוחשב.</div>
+<div class="sub" id="progress" style="font-weight:bold"></div>
+<div class="msg" id="msg"></div>
+
+<div class="card" id="card"><span class="badge">✔ הוקלט</span><span id="ch"></span></div>
+<div class="timer"><div id="tbar"></div></div>
+<div class="name" id="name"></div>
+<div class="btns">
+  <button id="recBtn" onclick="toggleRec()">🔴 הקלט</button>
+</div>
+<div class="btns">
+  <button style="background:#e9c46a" onclick="move(-1)">➡ הקודם</button>
+  <button style="background:#2a9d8f" id="playBtn" onclick="playMine()">▶️ השמע הקלטה</button>
+  <button style="background:#8e7dbe" onclick="say(sayText(COMBOS[cur]))">🤖 קול ממוחשב</button>
+  <button style="background:#999" id="delBtn" onclick="delMine()">🗑️ מחק</button>
+  <button style="background:#2a9d8f" onclick="move(1)">הבא ⬅</button>
+</div>
+<div class="opts">
+  <label><input type="checkbox" id="autoNext" checked> לעבור אוטומטית לצירוף הבא אחרי הקלטה</label>
+  <label><input type="checkbox" id="skipDone"> לדלג על צירופים שכבר הוקלטו</label>
+  <label><input type="checkbox" id="onlyActive"> להציג רק צירופים שנבחרו בהגדרות</label>
+</div>
+<div class="btns">
+  <button style="background:#0984e3;font-size:1rem" onclick="exportRec()">⬇️ ייצוא הקלטות לקובץ</button>
+  <label style="background:#0984e3;color:#fff;border-radius:18px;padding:10px 22px;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.25)">⬆️ ייבוא מקובץ<input type="file" accept=".json" style="display:none" onchange="importRec(this.files[0])"></label>
+  <button style="background:#e63946;font-size:1rem" onclick="delAll()">🗑️ מחק את כל ההקלטות</button>
+</div>
+<div class="bar" id="bar"></div>
+
+<script src="common.js"></script>
+<script>
+DB.settings.mascot=false; // אין ינשוף בדף ההורים (לא נשמר)
+const MAX_SEC=3;
+let cur=0,rec=null,chunks=[],stream=null,tmr=null,t0=0;
+let cells={};
+
+function list(){return document.getElementById('onlyActive').checked?activeCombos():COMBOS;}
+function buildBar(){
+  const bar=document.getElementById('bar');bar.innerHTML='';cells={};
+  const ids=new Set(list().map(c=>c.i));
+  NIKUD.forEach((n,ni)=>{
+    const row=document.createElement('div');row.className='row';
+    LETTERS.forEach((l,li)=>{const c=COMBOS[li*NIKUD.length+ni];if(!ids.has(c.i))return;
+      const el=document.createElement('div');el.className='cell';el.textContent=c.t;el.onclick=()=>{cur=c.i;show();};
+      cells[c.i]=el;row.appendChild(el);});
+    if(row.children.length)bar.appendChild(row);
+  });
+  if(!ids.has(cur))cur=list()[0].i;
+  show();
+}
+function show(){
+  const c=COMBOS[cur],has=!!REC.urls[cur];
+  document.getElementById('ch').textContent=c.t;
+  document.getElementById('name').textContent=comboName(c);
+  document.getElementById('card').classList.toggle('has',has);
+  document.getElementById('playBtn').disabled=!has;document.getElementById('delBtn').disabled=!has;
+  for(const i in cells){cells[i].classList.toggle('has',!!REC.urls[i]);cells[i].classList.toggle('active',+i===cur);}
+  const L=list(),n=L.filter(c=>REC.urls[c.i]).length;
+  document.getElementById('progress').textContent=`הוקלטו ${n} מתוך ${L.length} צירופים`;
+  const el=cells[cur];if(el){const row=el.parentElement,a=el.getBoundingClientRect(),b=row.getBoundingClientRect();row.scrollBy({left:(a.left+a.width/2)-(b.left+b.width/2),behavior:'smooth'});}
+}
+function move(d){
+  const L=list().map(c=>c.i),skip=document.getElementById('skipDone').checked;
+  let p=L.indexOf(cur);
+  for(let k=0;k<L.length;k++){p=(p+d+L.length)%L.length;if(!skip||!REC.urls[L[p]])break;}
+  cur=L[p];show();
+}
+
+// ---------- הקלטה ----------
+async function toggleRec(){
+  if(rec&&rec.state==='recording'){rec.stop();return;}
+  const msg=document.getElementById('msg');msg.textContent='';
+  if(!navigator.mediaDevices||!window.MediaRecorder){msg.textContent='הדפדפן לא תומך בהקלטה. נסו Chrome או Edge, דרך האתר ב-GitHub (https).';return;}
+  try{if(!stream)stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});}
+  catch(e){msg.textContent='אין גישה למיקרופון. אשרו גישה למיקרופון בדפדפן (סמל המנעול ליד הכתובת).';return;}
+  stopAll();
+  chunks=[];rec=new MediaRecorder(stream);
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  rec.onstop=async()=>{
+    clearInterval(tmr);document.getElementById('tbar').style.width='0';
+    document.getElementById('card').classList.remove('rec');
+    const b=document.getElementById('recBtn');b.classList.remove('on');b.textContent='🔴 הקלט';
+    const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
+    if(blob.size<800){msg.textContent='ההקלטה קצרה מדי, נסו שוב';return;}
+    const id=cur;await recPut(id,blob);show();
+    playUrl(REC.urls[id],()=>{if(document.getElementById('autoNext').checked&&cur===id)setTimeout(()=>move(1),300);});
+  };
+  rec.start();t0=Date.now();
+  document.getElementById('card').classList.add('rec');
+  const b=document.getElementById('recBtn');b.classList.add('on');b.textContent='⏹️ עצור';
+  tmr=setInterval(()=>{const s=(Date.now()-t0)/1000;document.getElementById('tbar').style.width=Math.min(100,s/MAX_SEC*100)+'%';if(s>=MAX_SEC&&rec.state==='recording')rec.stop();},50);
+}
+function playMine(){if(REC.urls[cur])playUrl(REC.urls[cur]);}
+async function delMine(){await recDel(cur);show();}
+async function delAll(){if(!confirm('למחוק את כל ההקלטות?'))return;for(const k of Object.keys(REC.urls))await recDel(k);show();}
+
+// ---------- ייצוא / ייבוא (להעברה למכשיר אחר) ----------
+const toDataUrl=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b);});
+async function exportRec(){
+  const all=await recAll(),out={};
+  for(const k in all)out[k]=await toDataUrl(all[k]);
+  if(!Object.keys(out).length){alert('אין הקלטות לייצוא');return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='otiyot-recordings.json';a.click();
+}
+async function importRec(file){
+  if(!file)return;
+  try{const data=JSON.parse(await file.text());let n=0;
+    for(const k in data){const blob=await (await fetch(data[k])).blob();await recPut(+k,blob);n++;}
+    alert(`יובאו ${n} הקלטות`);show();}
+  catch(e){alert('הקובץ לא תקין');}
+}
+
+document.getElementById('onlyActive').onchange=buildBar;
+document.onkeydown=e=>{if(e.key===' '){e.preventDefault();toggleRec();}if(e.key==='ArrowLeft')move(1);if(e.key==='ArrowRight')move(-1);};
+REC.ready.then(buildBar);
+</script>
+</body>
+</html>
