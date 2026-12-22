@@ -48,9 +48,32 @@ const REC={urls:{}};
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('otiyotRec',1);r.onupgradeneeded=()=>r.result.createObjectStore('rec');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function recAll(){const db=await idb();return new Promise(res=>{const out={},q=db.transaction('rec').objectStore('rec').openCursor();
   q.onsuccess=()=>{const c=q.result;if(c){out[c.key]=c.value;c.continue();}else res(out);};q.onerror=()=>res(out);});}
-async function recPut(k,blob){k=+k;const db=await idb();return new Promise(res=>{const tx=db.transaction('rec','readwrite');tx.objectStore('rec').put(blob,k);tx.oncomplete=()=>{if(REC.urls[k])URL.revokeObjectURL(REC.urls[k]);REC.urls[k]=URL.createObjectURL(blob);res();};});}
-async function recDel(k){k=+k;const db=await idb();return new Promise(res=>{const tx=db.transaction('rec','readwrite');tx.objectStore('rec').delete(k);tx.oncomplete=()=>{delete REC.urls[k];res();};});}
-REC.ready=(async()=>{try{const all=await recAll();for(const k in all)REC.urls[k]=URL.createObjectURL(all[k]);}catch(e){}})();
+async function recPut(k,blob){k=normKey(k);const db=await idb();return new Promise(res=>{const tx=db.transaction('rec','readwrite');tx.objectStore('rec').put(blob,k);tx.oncomplete=()=>{if(REC.urls[k])URL.revokeObjectURL(REC.urls[k]);REC.urls[k]=URL.createObjectURL(blob);res();};});}
+async function recDel(k){k=normKey(k);const db=await idb();return new Promise(res=>{const tx=db.transaction('rec','readwrite');tx.objectStore('rec').delete(k);tx.oncomplete=()=>{delete REC.urls[k];res();};});}
+function normKey(k){return (typeof k==='number'||/^\d+$/.test(k))?+k:k;}
+// קבוצות צליל: קמץ=פתח, סגול=שוא=צירי → הקלטה אחת לכל קבוצה
+const SOUND_CANON={1:0,5:2,6:2};
+const SOUND_GROUPS=[[0,1],[2,5,6],[3],[4],[7],[8]];
+const FINAL_LI={22:13,23:12,24:16,25:17};
+function canonNi(ni){return ni in SOUND_CANON?SOUND_CANON[ni]:ni;}
+function recKey(c){return c.li*NIKUD.length+canonNi(c.ni);}
+function recUrlFor(c){
+  let u=REC.urls[recKey(c)];
+  if(!u&&c.li in FINAL_LI)u=REC.urls[FINAL_LI[c.li]*NIKUD.length+canonNi(c.ni)]; // סופית ← הקלטת האות הרגילה
+  return u;
+}
+REC.ready=(async()=>{try{
+  const all=await recAll();
+  // העברה חד-פעמית: הקלטות ישנות של פתח/שוא/צירי עוברות להקלטה המשותפת
+  for(const k of Object.keys(all)){
+    if(!/^\d+$/.test(k))continue;
+    const c=COMBOS[+k];if(!c||!(c.ni in SOUND_CANON))continue;
+    const ck=recKey(c);
+    if(!(ck in all)){all[ck]=all[k];await recPut(ck,all[k]);}
+    delete all[k];await recDel(+k);
+  }
+  for(const k in all)REC.urls[k]=URL.createObjectURL(all[k]);
+}catch(e){}})();
 function playUrl(url,onend){
   const end=once(onend);stopAll();
   curAudio=new Audio(url);curAudio.onended=end;curAudio.onerror=end;
@@ -58,8 +81,47 @@ function playUrl(url,onend){
 }
 // השמעת צירוף: הקלטה של ההורה אם יש, אחרת קול ממוחשב
 function speakCombo(c,onend){
-  const url=REC.urls[c.i];
-  if(url&&DB.settings.useRec)playUrl(url,onend);else say(sayText(c),onend);
+  const url=DB.settings.useRec&&recUrlFor(c);
+  if(url)playUrl(url,onend);else say(sayText(c),onend);
+}
+// הברה מתוך מילה → צירוף (אות+תנועה), אם היא הברה פתוחה. למשל "מָּא" → מָ, "פּוּ" → פֻ
+const MARK2NI={"\u05B8":0,"\u05B7":1,"\u05B6":2,"\u05B4":3,"\u05BB":4,"\u05B0":5,"\u05B5":6,"\u05B9":7};
+function sylToCombo(s){
+  const li=LETTERS.indexOf(s[0]);if(li<0)return null;
+  let rest=s.slice(1);
+  const dagesh=rest.includes("\u05BC");
+  if(dagesh&&"בכפ".includes(s[0]))return null;   // בּ/כּ/פּ נשמעות אחרת מההקלטה
+  rest=rest.replace(/[\u05BC\u05C1\u05C2]/g,"");
+  let ni=null;
+  if(rest==="ו\u05BC"||rest==="ו")ni=4;            // שורוק (הדגש כבר הוסר)
+  else if(rest==="ו\u05B9"||rest==="\u05B9ו")ni=7;  // חולם מלא
+  else if(rest.length>=1&&rest[0] in MARK2NI){
+    ni=MARK2NI[rest[0]];const tail=rest.slice(1);
+    if(tail&&!((tail==="ה"||tail==="א")&&[0,1,2,6].includes(ni))&&!(tail==="י"&&[3,6].includes(ni)))return null;
+  }
+  if(ni===null)return null;
+  return COMBOS[li*NIKUD.length+ni];
+}
+// הקראת הברה: הקלטה קיימת אם יש, אחרת קול ממוחשב
+function sylSpeech(s){
+  const last=s[s.length-1];
+  const add={"\u05B8":"ה","\u05B7":"ה","\u05B6":"ה","\u05B4":"י","\u05B5":"י"}[last];
+  if(last==="\u05BB")return s.slice(0,-1)+"וּ";
+  if(last==="\u05B0")return s.slice(0,-1)+"\u05B6ה";
+  return add?s+add:s;
+}
+function speakSyl(s,onend){
+  const c=sylToCombo(s),url=c&&DB.settings.useRec&&recUrlFor(c);
+  if(url)playUrl(url,onend);else say(sylSpeech(s),onend,{rate:Math.min(DB.settings.rate,0.7)});
+}
+// הקראת מילה/משפט: הקלטה של המילה אם יש, אחרת קול ממוחשב
+function wordKey(w){return 'w:'+w.join('');}
+function speakWord(w,onend){const u=DB.settings.useRec&&REC.urls[wordKey(w)];if(u)playUrl(u,onend);else say(w.join(''),onend);}
+function speakSentence(words,onend){
+  const key='p:'+words.map(w=>w.join('')).join(' ');
+  if(DB.settings.useRec&&REC.urls[key]){playUrl(REC.urls[key],onend);return;}
+  if(DB.settings.useRec&&words.every(w=>REC.urls[wordKey(w)])){let k=0;(function nx(){if(k>=words.length){onend&&onend();return;}speakWord(words[k++],()=>setTimeout(nx,150));})();return;}
+  say(words.map(w=>w.join('')).join(' '),onend);
 }
 
 // ===== דמות מלווה (ינשוף) =====

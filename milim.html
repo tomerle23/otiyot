@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>קוראים מילים</title>
+<style>
+  body{margin:0;font-family:"Arial Rounded MT Bold",Arial,sans-serif;background:linear-gradient(160deg,#fff1a8,#ffb88c);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+  h1{color:#fff;text-shadow:3px 3px 0 #f3722c;font-size:2.4rem;margin:56px 0 6px}
+  .topnav{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:10px;flex-wrap:wrap}
+  .topnav a{background:#fff;color:#f3722c;padding:8px 16px;border-radius:14px;text-decoration:none;font-weight:bold;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px 0 10px}
+  .tab{background:rgba(255,255,255,.6);color:#7a3e10;font-size:1.2rem;padding:8px 18px;box-shadow:none}
+  .tab.on{background:#f3722c;color:#fff}
+  .stats{color:#7a3e10;font-size:1.15rem;margin:4px 0 10px;text-align:center}
+  .card{background:#fff;border-radius:36px;box-shadow:0 12px 0 #f3722c;min-width:min(86vw,420px);max-width:92vw;min-height:230px;padding:24px 28px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;position:relative}
+  .text{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:center}
+  .word{display:flex;gap:2px;direction:rtl}
+  .syl{font-size:clamp(3rem,12vw,6.5rem);line-height:1.25;padding:0 4px;border-radius:14px;cursor:pointer;transition:background .2s}
+  .syl:hover{background:#fff3e0}
+  .syl.hl{background:#ffd166}
+  .split .word{gap:14px}
+  .split .syl{border-bottom:5px dashed #ddd}
+  .sentence .syl{font-size:clamp(2.2rem,8vw,4.2rem)}
+  .pic{font-size:5rem;min-height:5.5rem;display:flex;align-items:center;justify-content:center}
+  .pic button{font-size:1.2rem;background:#90be6d}
+  .pop{animation:pop .45s}
+  @keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+  .btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:12px}
+  button{font-size:1.35rem;border:none;border-radius:20px;padding:11px 24px;color:#fff;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25);font-family:inherit}
+  button:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .opts{font-size:1.05rem;color:#7a3e10;display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin:4px 0 120px}
+  .meter{position:fixed;left:18px;top:50%;transform:translateY(-45%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:5}
+  .meter .prize{font-size:2.6rem;animation:wob 1.5s infinite}
+  @keyframes wob{50%{transform:rotate(12deg) scale(1.1)}}
+  .tube{width:44px;height:min(55vh,420px);background:#fff;border-radius:24px;border:4px solid #fff;box-shadow:0 0 0 3px #f3722c;position:relative;overflow:hidden}
+  .fill{position:absolute;bottom:0;left:0;right:0;height:0;background:linear-gradient(0deg,#f9c74f,#f3722c,#ff006e);transition:height .5s}
+  .pts{font-size:1.3rem;font-weight:bold;color:#7a3e10;background:#fff;border-radius:12px;padding:2px 10px}
+</style>
+</head>
+<body>
+<div class="topnav">
+  <a href="index.html">📖 אותיות</a>
+  <a href="ktiva.html">✏️ כתיבה</a>
+  <a href="horim.html">📊 דף הורים</a>
+</div>
+<div class="meter"><div class="prize">🍭</div><div class="tube"><div class="fill" id="fill"></div></div><div class="pts" id="pts">0</div></div>
+
+<h1>📚 קוראים מילים 📚</h1>
+<div class="tabs">
+  <button class="tab on" data-l="0" onclick="setLevel(0)">🔤 הברות</button>
+  <button class="tab" data-l="1" onclick="setLevel(1)">🍎 מילים</button>
+  <button class="tab" data-l="2" onclick="setLevel(2)">📝 משפטים</button>
+</div>
+<div class="stats" id="stats"></div>
+
+<div class="card" id="card">
+  <div class="text" id="text"></div>
+  <div class="pic" id="pic"></div>
+</div>
+
+<div class="btns">
+  <button style="background:#577590" onclick="slow()">🐢 לאט, הברה-הברה</button>
+  <button style="background:#f3722c" onclick="readAll()">🔊 הקשב</button>
+</div>
+<div class="btns">
+  <button style="background:#43aa8b;font-size:1.7rem" onclick="mark(true)">✔ הצלחתי</button>
+  <button style="background:#e63946;font-size:1.7rem" onclick="mark(false)">✘ לא הצלחתי</button>
+</div>
+<div class="btns">
+  <button style="background:#f9c74f" onclick="move(-1)">➡ הקודם</button>
+  <button style="background:#90be6d" onclick="move(1)">הבא ⬅</button>
+</div>
+<div class="opts">
+  <label><input type="checkbox" id="split"> להפריד להברות</label>
+  <label><input type="checkbox" id="filt"> רק ניקוד שנבחר בהגדרות</label>
+  <label><input type="checkbox" id="hidePic" checked> להסתיר את התמונה עד שקוראים</label>
+</div>
+
+<script src="common.js"></script>
+<script src="words.js"></script>
+<script>
+// ---------- זיהוי ניקוד (לסינון לפי ההגדרות) ----------
+function nikudOf(text){
+  const s=new Set();const t=text.replace(/וּ/g,"\u05BB").replace(/וֹ/g,"\u05B9");
+  for(const ch of t)if(ch in MARK2NI)s.add(MARK2NI[ch]);return s;
+}
+function allowed(text){if(!document.getElementById('filt').checked)return true;return [...nikudOf(text)].every(ni=>DB.settings.nikud[ni]);}
+
+// ---------- בניית פריטים ----------
+// הברות: שתי הברות פתוחות אקראיות (בלי אותיות סופיות ובלי שווא)
+function makeSyllables(n){
+  const base=COMBOS.filter(c=>c.li<22&&c.ni!==5&&c.ni!==8&&(!document.getElementById('filt').checked||(DB.settings.nikud[c.ni]&&DB.settings.letters[c.li])));
+  const pool=base.length?base:COMBOS.filter(c=>c.li<22&&c.ni<5);
+  const out=[];for(let k=0;k<n;k++){const a=pool[Math.floor(Math.random()*pool.length)],b=pool[Math.floor(Math.random()*pool.length)];out.push({key:'s:'+a.t+b.t,pic:'',words:[[a.t,b.t]],combos:[a,b]});}
+  return out;
+}
+function itemsFor(level){
+  if(level===0)return makeSyllables(30);
+  const src=level===1?WORDS.map(w=>({pic:w[0],words:[w[1]]})):SENTENCES.map(s=>({pic:s[0],words:s[1]}));
+  let items=src.map(x=>({...x,key:(level===1?'w:':'p:')+x.words.map(w=>w.join('')).join(' ')}));
+  const f=items.filter(x=>allowed(x.key));if(f.length)items=f;
+  return shuffle(items);
+}
+
+// ---------- הקראה (הקלטות קודם, אחרת קול ממוחשב) ----------
+function readWhole(onend){level===0?slowThen(onend||(()=>{})):speakSentence(item.words,onend);}
+let item=null,items=[],pos=0,level=0,busy=false,picShown=false,hlTimer=null;
+function hl(el){document.querySelectorAll('.syl').forEach(x=>x.classList.remove('hl'));if(el)el.classList.add('hl');}
+function readAll(){hl(null);readWhole();}
+function slow(){slowThen(()=>{});}
+function speakPart(k,s,onend){const c=item.combos&&item.combos[k];c?speakCombo(c,onend):speakSyl(s,onend);}
+
+// ---------- תצוגה ----------
+function show(){
+  item=items[pos];picShown=!document.getElementById('hidePic').checked;
+  const t=document.getElementById('text');t.innerHTML='';
+  t.className='text pop'+(document.getElementById('split').checked?' split':'')+(level===2?' sentence':'');
+  item.words.forEach((w,wi)=>{
+    const wd=document.createElement('div');wd.className='word';
+    w.forEach((s,si)=>{const sp=document.createElement('span');sp.className='syl';sp.textContent=s;
+      sp.style.color=si%2?'#277da1':'#f3722c';
+      sp.onclick=()=>{hl(sp);speakPart(si,s,()=>hl(null));};
+      wd.appendChild(sp);});
+    if(level>0){wd.ondblclick=()=>speakWord(w);wd.title='לחיצה כפולה – הקראת המילה';}
+    t.appendChild(wd);
+  });
+  drawPic();
+  document.getElementById('stats').textContent=`${pos+1} מתוך ${items.length}`+(level===0?'':` · הצלחתי ב-${items.filter(x=>DB.stats[x.key]&&DB.stats[x.key].last).length}`);
+}
+function drawPic(){
+  const p=document.getElementById('pic');
+  if(!item.pic){p.innerHTML='';return;}
+  if(picShown){p.innerHTML=`<span class="pop">${item.pic}</span>`;}
+  else{p.innerHTML='';const b=document.createElement('button');b.textContent='🖼️ הצג תמונה';b.onclick=()=>{picShown=true;drawPic();};p.appendChild(b);}
+}
+function setLevel(l){level=l;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',+b.dataset.l===l));items=itemsFor(l);pos=0;show();}
+function move(d){pos=(pos+d+items.length)%items.length;if(level===0&&pos===0&&d>0)items=itemsFor(0);show();}
+
+// ---------- ניקוד ----------
+function setPoints(p){DB.points=Math.max(0,Math.min(100,p));saveDB();document.getElementById('fill').style.height=DB.points+'%';document.getElementById('pts').textContent=DB.points;}
+let celebrating=false;
+function mark(ok){
+  if(busy||celebrating)return;busy=true;
+  record(item.key,ok,'word');
+  setPoints(DB.points+(ok?10:-2.5));
+  if(DB.points>=100){celebrating=true;fireworks('🎉 כל הכבוד! זכית בממתק 🍭',()=>{setPoints(0);celebrating=false;});}
+  picShown=true;drawPic();
+  const card=document.getElementById('card');card.style.boxShadow=ok?'0 12px 0 #43aa8b':'0 12px 0 #e63946';
+  const next=()=>{card.style.boxShadow='';busy=false;move(1);};
+  // בטעות: הינשוף מעודד ואז מקריאים את הנכון לאט
+  mascot(ok?'good':'bad',null,()=>ok?next():readWhole(()=>setTimeout(next,600)));
+}
+function slowThen(f){const els=[...document.querySelectorAll('.syl')];let k=0;(function step(){if(k>=els.length){hl(null);setTimeout(f,300);return;}const el=els[k];hl(el);speakPart(k++,el.textContent,()=>setTimeout(step,250));})();}
+
+['split','hidePic'].forEach(id=>document.getElementById(id).onchange=show);
+document.getElementById('filt').onchange=()=>setLevel(level);
+document.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key===' '){e.preventDefault();move(1);}if(e.key==='ArrowRight')move(-1);};
+setPoints(DB.points);
+REC.ready.then(()=>setLevel(0));
+</script>
+</body>
+</html>
